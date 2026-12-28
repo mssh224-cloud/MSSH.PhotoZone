@@ -233,18 +233,53 @@ function handleGetPhotoData_(eventId, password, fileId) {
     return { ok: false, message: "此活動未設定 Drive 資料夾" };
   }
 
-  // 安全檢查：確認要求的檔案確實屬於該活動的資料夾
-  const file = DriveApp.getFileById(targetFileId);
-  let belongs = false;
-  const parents = file.getParents();
-  while (parents.hasNext()) {
-    if (parents.next().getId() === folderId) {
-      belongs = true;
-      break;
+  // 安全檢查（依序）：
+  // 1. 快取的該資料夾已驗證檔案清單（最快，且與解鎖時列出的清單 100% 一致）
+  // 2. 檔案 getParents() 比對 folderId
+  // 3. 重新掃描 folder.getFiles()（相容共用雲端硬碟 Shared Drive / 跨網域資料夾 / 捷徑）
+  let belongs = isFileIdInFolderCache_(folderId, targetFileId);
+  let file = null;
+
+  try {
+    file = DriveApp.getFileById(targetFileId);
+  } catch (e) {
+    return { ok: false, message: "找不到此照片檔案（可能已被刪除或無讀取權限）" };
+  }
+
+  if (!belongs) {
+    try {
+      const parents = file.getParents();
+      while (parents.hasNext()) {
+        if (String(parents.next().getId() || "").trim() === folderId) {
+          belongs = true;
+          break;
+        }
+      }
+    } catch (e) {}
+  }
+
+  if (!belongs) {
+    try {
+      const folder = DriveApp.getFolderById(folderId);
+      const files = folder.getFiles();
+      const verifiedIds = [];
+      while (files.hasNext() && verifiedIds.length < MAX_DRIVE_FILES * 2) {
+        const f = files.next();
+        const fid = String(f.getId() || "").trim();
+        verifiedIds.push(fid);
+        if (fid === targetFileId) {
+          belongs = true;
+          file = f;
+        }
+      }
+      saveFolderFileCache_(folderId, verifiedIds);
+    } catch (e) {
+      return { ok: false, message: "無法讀取該活動的 Google Drive 資料夾" };
     }
   }
+
   if (!belongs) {
-    return { ok: false, message: "無權存取此檔案" };
+    return { ok: false, message: "無權存取此檔案（檔案不屬於此活動資料夾）" };
   }
 
   const mime = String(file.getMimeType() || "");
@@ -268,11 +303,13 @@ function listDriveImages_(folderId) {
   const folder = DriveApp.getFolderById(folderId);
   const files = folder.getFiles();
   const items = [];
+  const verifiedIds = [];
   while (files.hasNext() && items.length < MAX_DRIVE_FILES) {
     const f = files.next();
     const mime = String(f.getMimeType() || "");
     if (mime.indexOf("image/") !== 0) continue;
-    const fid = f.getId();
+    const fid = String(f.getId() || "").trim();
+    verifiedIds.push(fid);
     const caption = f.getName().replace(/\.[^.]+$/, "");
     items.push({
       id: fid,
@@ -283,10 +320,29 @@ function listDriveImages_(folderId) {
       url: "https://drive.google.com/thumbnail?id=" + encodeURIComponent(fid) + "&sz=w1200",
     });
   }
+  saveFolderFileCache_(folderId, verifiedIds);
   items.sort(function (a, b) {
     return a.caption.localeCompare(b.caption, "zh-Hant");
   });
   return items;
+}
+
+function saveFolderFileCache_(folderId, fileIds) {
+  try {
+    const cache = CacheService.getScriptCache();
+    cache.put("drv_" + folderId, JSON.stringify(fileIds || []), 600);
+  } catch (e) {}
+}
+
+function isFileIdInFolderCache_(folderId, targetFileId) {
+  try {
+    const raw = CacheService.getScriptCache().get("drv_" + folderId);
+    if (!raw) return false;
+    const list = JSON.parse(raw);
+    return Array.isArray(list) && list.indexOf(targetFileId) !== -1;
+  } catch (e) {
+    return false;
+  }
 }
 
 // ============================================================================

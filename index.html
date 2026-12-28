@@ -4249,6 +4249,8 @@
         const zip = new JSZip();
         const folder = zip.folder(safeFilename(activeAlbumEvent.title));
         let successCount = 0;
+        let failedCount = 0;
+        let firstError = "";
         for (let i = 0; i < activeLightboxPhotos.length; i++) {
           label.textContent = `打包中 ${i + 1}/${activeLightboxPhotos.length}...`;
           try {
@@ -4258,10 +4260,13 @@
             const fileName = `${String(i + 1).padStart(2, "0")}_${safeFilename(p.caption || "photo")}.${ext}`;
             folder.file(fileName, blob);
             successCount++;
-          } catch (_) {}
+          } catch (err) {
+            failedCount++;
+            if (!firstError && err?.message) firstError = err.message;
+          }
         }
         if (successCount === 0) {
-          throw new Error("沒有成功讀取到可打包的照片");
+          throw new Error(firstError ? `打包失敗：${firstError}` : "沒有成功讀取到可打包的照片");
         }
         label.textContent = "壓縮產生 ZIP...";
         const content = await zip.generateAsync({ type: "blob" });
@@ -4274,7 +4279,12 @@
           URL.revokeObjectURL(link.href);
           link.remove();
         }, 500);
-        showToast(`已成功打包 ${successCount} 張照片 (.zip)`, "success");
+        showToast(
+          failedCount > 0
+            ? `已打包 ${successCount} 張照片（另有 ${failedCount} 張讀取失敗）`
+            : `已成功打包 ${successCount} 張照片 (.zip)`,
+          failedCount > 0 ? "info" : "success"
+        );
       } catch (err) {
         showToast(err.message || "打包失敗，請稍後再試", "error");
       } finally {
