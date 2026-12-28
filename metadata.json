@@ -1,0 +1,6 @@
+{
+  "name": "嶼見青春・馬祖海島校園記憶島",
+  "description": "動物森友會風格的 3D 互動校園活動海島，支援學生密碼解鎖拍立得相簿打包下載，與教師登入新增管理活動地標。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
