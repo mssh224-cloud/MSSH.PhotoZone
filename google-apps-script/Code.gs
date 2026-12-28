@@ -56,6 +56,7 @@ function setupIslandSheet() {
     "driveFolderId",
     "updatedAt",
     "semester",
+    "coverImage",
   ];
   if (evSheet.getLastRow() === 0) {
     evSheet.appendRow(headers);
@@ -77,6 +78,7 @@ function setupIslandSheet() {
       "",
       now,
       DEFAULT_SEMESTER,
+      "",
     ]);
     evSheet.appendRow([
       "demo-camp-bluetears",
@@ -91,9 +93,15 @@ function setupIslandSheet() {
       "",
       now,
       DEFAULT_SEMESTER,
+      "",
     ]);
-  } else if (evSheet.getLastColumn() < 12) {
-    evSheet.getRange(1, 12).setValue("semester").setFontWeight("bold");
+  } else {
+    if (evSheet.getLastColumn() < 12) {
+      evSheet.getRange(1, 12).setValue("semester").setFontWeight("bold");
+    }
+    if (evSheet.getLastColumn() < 13) {
+      evSheet.getRange(1, 13).setValue("coverImage").setFontWeight("bold");
+    }
   }
 
   // 2. Settings 工作表（儲存已擴建的衛星小島與學年度群島清單）
@@ -203,16 +211,29 @@ function handleUnlock_(eventId, password) {
   }
 
   const folderId = extractDriveFolderId_(row.event.driveFolderId);
+  const coverImage = String(row.event.coverImage || "").trim();
   if (!folderId) {
     return {
       ok: true,
+      driveFolderUrl: "",
+      coverImage: coverImage,
       photos: [],
       message: "尚未設定 Google Drive 資料夾 ID",
     };
   }
 
-  const photos = listDriveImages_(folderId);
-  return { ok: true, photos: photos };
+  let photos = [];
+  try {
+    photos = listDriveImages_(folderId);
+  } catch (e) {
+    photos = [];
+  }
+  return {
+    ok: true,
+    driveFolderUrl: "https://drive.google.com/drive/folders/" + encodeURIComponent(folderId),
+    coverImage: coverImage,
+    photos: photos,
+  };
 }
 
 function handleGetPhotoData_(eventId, password, fileId) {
@@ -316,8 +337,9 @@ function listDriveImages_(folderId) {
       driveFileId: fid,
       caption: caption,
       mimeType: mime,
-      // 使用縮圖網址供拍立得牆與燈箱快速載入；下載與 ZIP 打包會自動透過 getPhotoData 讀取原圖
+      // 使用縮圖網址供拍立得牆與燈箱快速載入，原圖直接導向 Google Drive 檢視/下載
       url: "https://drive.google.com/thumbnail?id=" + encodeURIComponent(fid) + "&sz=w1200",
+      viewUrl: "https://drive.google.com/file/d/" + encodeURIComponent(fid) + "/view",
     });
   }
   saveFolderFileCache_(folderId, verifiedIds);
@@ -383,9 +405,15 @@ function handleUpdateEvent_(ev) {
     }
     const incomingPass = String(ev.password || "").trim();
     const finalPass = incomingPass || String(found.event.password || "");
-    const clean = normalizeEventPayload_(found.event.id, ev, finalPass);
+    const finalCover = (typeof ev.coverImage === "string")
+      ? ev.coverImage
+      : String(found.event.coverImage || "");
+    const clean = normalizeEventPayload_(found.event.id, Object.assign({}, ev, { coverImage: finalCover }), finalPass);
     const sheet = getEventsSheet_();
-    sheet.getRange(found.rowIndex, 1, 1, 12).setValues([eventToRow_(clean)]);
+    if (sheet.getLastColumn() < 13) {
+      sheet.getRange(1, 13).setValue("coverImage").setFontWeight("bold");
+    }
+    sheet.getRange(found.rowIndex, 1, 1, 13).setValues([eventToRow_(clean)]);
     return { ok: true, event: stripPassword_(clean) };
   } finally {
     lock.releaseLock();
@@ -517,6 +545,7 @@ function readAllEvents_(includePassword) {
       z: clampNum_(row[7], -40, 40, 0),
       tags: tags,
       driveFolderId: extractDriveFolderId_(row[9]),
+      coverImage: String(row[12] || "").replace(/^'/, "").trim(),
       photos: [],
     };
     if (includePassword) {
@@ -547,6 +576,7 @@ function findEventRowById_(id) {
           tags: String(row[8] || "").replace(/^'/, "").trim(),
           driveFolderId: String(row[9] || "").replace(/^'/, "").trim(),
           semester: normalizeSemester_(row[11]),
+          coverImage: String(row[12] || "").replace(/^'/, "").trim(),
         },
       };
     }
@@ -623,8 +653,19 @@ function normalizeEventPayload_(id, ev, finalPass) {
     z: Math.round(clampNum_(ev.z, -40, 40, 0) * 2) / 2,
     tags: cleanTags,
     driveFolderId: extractDriveFolderId_(ev.driveFolderId),
+    coverImage: sanitizeCoverImage_(ev.coverImage),
     photos: [],
   };
+}
+
+function sanitizeCoverImage_(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (s.indexOf("data:image/") === 0 || s.indexOf("https://") === 0) {
+    // Google Sheets 單一儲存格上限為 50,000 字元
+    return s.length <= 48000 ? s : "";
+  }
+  return "";
 }
 
 function eventToRow_(ev) {
@@ -641,6 +682,7 @@ function eventToRow_(ev) {
     safeCell_(ev.driveFolderId),
     new Date().toISOString(),
     safeCell_(ev.semester || DEFAULT_SEMESTER),
+    safeCell_(ev.coverImage || ""),
   ];
 }
 
@@ -656,6 +698,7 @@ function stripPassword_(ev) {
     z: ev.z,
     tags: ev.tags,
     driveFolderId: ev.driveFolderId,
+    coverImage: ev.coverImage || "",
     photos: [],
   };
 }

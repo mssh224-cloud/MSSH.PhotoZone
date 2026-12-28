@@ -389,10 +389,11 @@
     </div>
   </header>
 
-  <!-- Placement Mode Banner -->
-  <div id="placement-banner" class="hud-surface items-center gap-3 rounded-2xl px-4 py-2.5 text-sm font-bold text-[#4e3827]">
-    <span>請點擊島上綠地或沙灘選擇新地標位置</span>
-    <button id="btn-cancel-placement" class="ac-btn rounded-xl bg-[#f1e5d0] px-3 py-1 text-xs font-bold text-[#6b4e37] whitespace-nowrap">取消選點</button>
+  <!-- Placement / Drag-Reposition Banner -->
+  <div id="placement-banner" class="hud-surface items-center gap-2.5 rounded-2xl px-4 py-2.5 text-xs font-bold text-[#4e3827] sm:text-sm">
+    <span id="placement-banner-text">請點擊島上綠地或沙灘選擇新地標位置</span>
+    <button id="btn-save-placement" class="ac-btn hidden rounded-xl bg-[#53bea9] px-3 py-1.5 text-xs font-extrabold text-white whitespace-nowrap hover:bg-[#41aa96]">儲存新位置</button>
+    <button id="btn-cancel-placement" class="ac-btn rounded-xl bg-[#f1e5d0] px-3 py-1.5 text-xs font-bold text-[#6b4e37] whitespace-nowrap">取消</button>
   </div>
 
   <!-- Toast Container -->
@@ -468,8 +469,12 @@
           <h2 id="album-title" class="truncate text-xl font-black text-[#4a3525]">活動拍立得相簿</h2>
           <div id="album-tags" class="mt-0.5 truncate text-xs font-bold text-[#2e8b79]"></div>
         </div>
-        <div class="flex items-center gap-2 shrink-0">
-          <button id="btn-download-zip" class="ac-btn flex items-center gap-2 rounded-2xl bg-[#e5ad3c] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-[#d39a2b] sm:text-sm whitespace-nowrap">
+        <div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
+          <a id="btn-open-drive" href="#" target="_blank" rel="noopener noreferrer" class="ac-btn hidden items-center gap-1.5 rounded-2xl border border-[#dfd2bc] bg-white px-3.5 py-2 text-xs font-extrabold text-[#5c4330] shadow-sm hover:bg-[#faf4e8] sm:text-sm whitespace-nowrap">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            <span>開啟雲端相簿</span>
+          </a>
+          <button id="btn-download-zip" type="button" class="ac-btn flex items-center gap-2 rounded-2xl bg-[#e5ad3c] px-4 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-[#d39a2b] sm:text-sm whitespace-nowrap">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
             <span id="zip-btn-label">一鍵打包全部照片 (.zip)</span>
           </button>
@@ -482,8 +487,8 @@
       <div id="album-body" class="ac-scroll flex-1 overflow-y-auto p-5 sm:p-7">
         <div id="album-grid" class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"></div>
         <div id="album-empty" class="hidden py-14 text-center">
-          <p class="text-base font-extrabold text-[#6c5340]">目前尚無照片</p>
-          <p class="mt-1 text-sm text-[#8a705a]">教師可登入策展後台，從本機批次上傳測試照片或綁定 Google Drive 資料夾 ID。</p>
+          <p id="album-empty-title" class="text-base font-extrabold text-[#6c5340]">目前尚無預覽照片</p>
+          <p id="album-empty-desc" class="mt-1 text-sm text-[#8a705a]">教師可於後台為此活動上傳一張封面預覽圖，完整照片請綁定 Google Drive 資料夾連結。</p>
         </div>
       </div>
     </div>
@@ -512,10 +517,16 @@
             <p id="lightbox-caption" class="truncate text-base font-extrabold text-[#4a3525]"></p>
             <p id="lightbox-index" class="text-xs font-bold text-[#8a705a] tabular-nums"></p>
           </div>
-          <button id="lightbox-download" class="ac-btn flex items-center gap-1.5 rounded-xl bg-[#53bea9] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#41aa96] whitespace-nowrap">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
-            <span>下載這張照片</span>
-          </button>
+          <div class="flex items-center gap-2 shrink-0">
+            <a id="lightbox-open-drive" href="#" target="_blank" rel="noopener noreferrer" class="ac-btn hidden items-center gap-1.5 rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2 text-xs font-extrabold text-[#5c4330] hover:bg-[#faf4e8] whitespace-nowrap">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              <span>開啟雲端原圖</span>
+            </a>
+            <button id="lightbox-download" type="button" class="ac-btn flex items-center gap-1.5 rounded-xl bg-[#53bea9] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#41aa96] whitespace-nowrap">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+              <span>下載這張照片</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -639,7 +650,7 @@
             <div class="mb-1 flex items-center justify-between gap-2">
               <label for="ev-island" class="text-xs font-bold text-[#6c5340]">所屬島嶼 / 位置 (X / Z)</label>
               <button type="button" id="btn-pick-location" class="ac-btn rounded-lg bg-[#e3f4f0] px-2.5 py-1 text-[11px] font-extrabold text-[#2f8b79] hover:bg-[#d1ece6]">
-                在島上點選位置
+                在島上拖拉定位
               </button>
             </div>
             <select id="ev-island" class="mb-2 w-full rounded-xl border border-[#dfd2bc] bg-white px-3 py-2 text-xs font-bold text-[#4a3525] outline-none focus:border-[#53bea9]">
@@ -666,24 +677,26 @@
           </div>
 
           <div>
-            <label for="ev-drive" class="mb-1 block text-xs font-bold text-[#6c5340]">Google Drive 資料夾網址或 ID（選填）</label>
-            <input id="ev-drive" type="text" placeholder="可直接貼資料夾網址或 ID（留空可改用本機測試）"
+            <label for="ev-drive" class="mb-1 block text-xs font-bold text-[#6c5340]">Google Drive 完整相簿連結（或資料夾 ID）</label>
+            <input id="ev-drive" type="text" placeholder="貼上 Drive 資料夾網址或 ID，解鎖後可直達完整相簿"
               class="w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#4a3525] outline-none focus:border-[#53bea9]" />
           </div>
 
-          <!-- Local photo upload test -->
+          <!-- Single cover preview image -->
           <div class="rounded-2xl border border-dashed border-[#d4c3a7] bg-[#faf5ea] p-3.5">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-extrabold text-[#5c4330]">本機測試上傳照片</span>
-              <span id="form-photo-count" class="text-[11px] font-bold text-[#8a705a] tabular-nums">0 張</span>
+              <span class="text-xs font-extrabold text-[#5c4330]">活動封面預覽圖（選 1 張）</span>
+              <span id="form-cover-status" class="text-[11px] font-bold text-[#8a705a]">未上傳</span>
             </div>
-            <p class="mt-1 text-[11px] text-[#8a705a]">未填 Drive ID 時，可直接從電腦批次選取多張照片預覽與打包測試。</p>
-            <label class="ac-btn mt-2.5 inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-[#389885] shadow-sm hover:bg-[#f0faf7]">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
-              <span>批次選取照片</span>
-              <input id="ev-files" type="file" multiple accept="image/*" class="hidden" />
-            </label>
-            <div id="form-photo-preview" class="mt-3 grid grid-cols-4 gap-2"></div>
+            <p class="mt-1 text-[11px] text-[#8a705a]">上傳 1 張代表照片顯示在島上 3D 拍立得立牌；其餘照片由學生解鎖後直接前往 Google Drive 觀看與下載。</p>
+            <div class="mt-2.5 flex flex-wrap items-center gap-2">
+              <label class="ac-btn inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-[#389885] shadow-sm hover:bg-[#f0faf7]">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
+                <span>選取 1 張封面圖</span>
+                <input id="ev-cover-file" type="file" accept="image/*" class="hidden" />
+              </label>
+            </div>
+            <div id="form-cover-preview" class="mt-3"></div>
           </div>
 
           <p id="form-event-error" class="hidden text-xs font-bold text-[#cc5643]"></p>
@@ -1130,6 +1143,7 @@
     // =========================================================================
     let events = [];
     const unlockedCache = new Map(); // eventId -> photos[]
+    const unlockedDriveUrls = new Map(); // eventId -> verified Google Drive folder URL
     const unlockedPasswords = new Map(); // eventId -> verified password (memory only, for Drive download proxy)
     let unlockedSatellites = ["east"]; // Default: East island with wooden bridge visible right away
     let teacherAuthed = false;
@@ -1138,8 +1152,10 @@
     let activeAlbumEvent = null;
     let activeLightboxIndex = 0;
     let activeLightboxPhotos = [];
-    let formDraftPhotos = [];
+    const selectedPhotoIndices = new Set();
+    let formCoverImage = "";
     let isPickingLocation = false;
+    let dragState = null; // { eventId, origX, origZ, curX, curZ, isDragging, fromForm, moved }
     let dockCollapsed = false;
     let currentSheepIsland = "main";
     let boatTrip = null; // { curve, t, duration, destIsland, onArrive, wakeTimer }
@@ -1482,6 +1498,28 @@
       const ctx = c.getContext("2d");
       const gc = GROUP_COLORS[ev.group] || GROUP_COLORS["教學"];
 
+      const drawBadges = () => {
+        // Style + status emblem in frame
+        ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+        ctx.beginPath();
+        ctx.roundRect(54, 176, 152, 40, 12);
+        ctx.fill();
+        ctx.fillStyle = gc.text;
+        ctx.textAlign = "left";
+        ctx.font = "800 22px 'Nunito', 'Noto Sans TC', sans-serif";
+        ctx.fillText(`${ev.group}組 · ${STYLE_LABELS[ev.style] || "地標"}`, 68, 204);
+
+        // Lock / Unlock badge top right of photo
+        ctx.fillStyle = isUnlocked ? "#2f9f8a" : "#d99b26";
+        ctx.beginPath();
+        ctx.roundRect(334, 52, 124, 40, 20);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "800 20px 'Nunito', 'Noto Sans TC', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(isUnlocked ? "✓ 已解鎖" : "🔒 需密碼", 396, 79);
+      };
+
       // Cream polaroid card background with rounded corners
       ctx.clearRect(0, 0, 512, 384);
       ctx.fillStyle = "rgba(44, 68, 76, 0.18)";
@@ -1497,7 +1535,7 @@
       ctx.fill();
       ctx.stroke();
 
-      // Inner photo preview window
+      // Inner photo preview window (pastel scenic fallback)
       const g = ctx.createLinearGradient(0, 40, 512, 240);
       g.addColorStop(0, isUnlocked ? "#66d1bc" : gc.bg);
       g.addColorStop(1, isUnlocked ? "#3fa7c9" : "#f5cf84");
@@ -1521,24 +1559,7 @@
       ctx.closePath();
       ctx.fill();
 
-      // Style + status emblem in frame
-      ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
-      ctx.beginPath();
-      ctx.roundRect(54, 176, 152, 40, 12);
-      ctx.fill();
-      ctx.fillStyle = gc.text;
-      ctx.font = "800 22px 'Nunito', 'Noto Sans TC', sans-serif";
-      ctx.fillText(`${ev.group}組 · ${STYLE_LABELS[ev.style] || "地標"}`, 68, 204);
-
-      // Lock / Unlock badge top right of photo
-      ctx.fillStyle = isUnlocked ? "#2f9f8a" : "#d99b26";
-      ctx.beginPath();
-      ctx.roundRect(334, 52, 124, 40, 20);
-      ctx.fill();
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "800 20px 'Nunito', 'Noto Sans TC', sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(isUnlocked ? "✓ 已解鎖" : "🔒 需密碼", 396, 79);
+      drawBadges();
 
       // Title
       ctx.textAlign = "left";
@@ -1548,10 +1569,12 @@
       ctx.font = "900 34px 'Nunito', 'Noto Sans TC', sans-serif";
       ctx.fillText(titleText, 40, 290);
 
-      // Date, photo count & first 2 hashtags
+      // Date, source badge & first 2 hashtags
       ctx.fillStyle = "#8a705a";
       ctx.font = "700 21px 'Nunito', 'Noto Sans TC', sans-serif";
-      const countText = Array.isArray(ev.photos) && ev.photos.length > 0 ? `${ev.photos.length} 張` : (ev.driveFolderId ? "雲端相簿" : "點擊瀏覽");
+      const countText = ev.driveFolderId
+        ? "雲端相簿"
+        : (ev.coverImage ? "封面預覽" : (Array.isArray(ev.photos) && ev.photos.length > 0 ? `${ev.photos.length} 張` : "點擊瀏覽"));
       const tagPreview = normalizeTags(ev.tags).slice(0, 2).map((t) => `#${t}`).join(" ");
       const metaLine = tagPreview ? `${ev.date || "校園活動"} · ${countText} · ${tagPreview}` : `${ev.date || "校園活動"}  ·  ${countText}`;
       ctx.fillText(metaLine.length > 26 ? metaLine.slice(0, 25) + "…" : metaLine, 40, 330);
@@ -1559,7 +1582,62 @@
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = maxAniso;
+
+      // Render uploaded single cover photo right inside the 3D polaroid frame
+      const coverSrc = String(ev.coverImage || "").trim();
+      if (coverSrc && (coverSrc.startsWith("data:image/") || coverSrc.startsWith("https://"))) {
+        const img = new Image();
+        if (coverSrc.startsWith("https://")) img.crossOrigin = "anonymous";
+        img.onload = () => {
+          const fw = 440;
+          const fh = 198;
+          const ir = img.width / Math.max(1, img.height);
+          const fr = fw / fh;
+          let sx = 0, sy = 0, sw = img.width, sh = img.height;
+          if (ir > fr) {
+            sw = img.height * fr;
+            sx = (img.width - sw) / 2;
+          } else {
+            sh = img.width / fr;
+            sy = (img.height - sh) / 2;
+          }
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(36, 36, fw, fh, 16);
+          ctx.clip();
+          ctx.drawImage(img, sx, sy, sw, sh, 36, 36, fw, fh);
+          // Soft bottom shade so the group badge stays crisp
+          const shade = ctx.createLinearGradient(0, 140, 0, 234);
+          shade.addColorStop(0, "rgba(0,0,0,0)");
+          shade.addColorStop(1, "rgba(0,0,0,0.28)");
+          ctx.fillStyle = shade;
+          ctx.fillRect(36, 140, fw, 94);
+          ctx.restore();
+          drawBadges();
+          tex.needsUpdate = true;
+        };
+        img.src = coverSrc;
+      }
+
       return tex;
+    }
+
+    function buildLandmarkSnapshot(ev) {
+      const coverSig = ev.coverImage ? `${ev.coverImage.slice(0, 48)}:${ev.coverImage.length}` : "";
+      return JSON.stringify([
+        normalizeSemester(ev.semester),
+        ev.title,
+        ev.group,
+        ev.date,
+        ev.style,
+        ev.x,
+        ev.z,
+        normalizeTags(ev.tags),
+        (ev.photos || []).length,
+        ev.driveFolderId,
+        coverSig,
+        unlockedCache.has(ev.id),
+      ]);
     }
 
     function makeContactShadowTexture() {
@@ -3321,7 +3399,7 @@
       // Create or recreate updated for the active semester
       semEvents.forEach((ev) => {
         const existing = landmarkMap.get(ev.id);
-        const snap = JSON.stringify([normalizeSemester(ev.semester), ev.title, ev.group, ev.date, ev.style, ev.x, ev.z, normalizeTags(ev.tags), (ev.photos || []).length, ev.driveFolderId, unlockedCache.has(ev.id)]);
+        const snap = buildLandmarkSnapshot(ev);
         const shouldRebuild = existing && existing.snapshot !== snap;
         if (!existing || shouldRebuild) {
           if (existing) {
@@ -3355,7 +3433,7 @@
       entry.billboardMesh.material.map = makePolaroidTexture(ev, unlockedCache.has(evId), maxAniso);
       entry.billboardMesh.material.needsUpdate = true;
       if (oldMap) oldMap.dispose();
-      entry.snapshot = JSON.stringify([ev.title, ev.group, ev.date, ev.style, ev.x, ev.z, normalizeTags(ev.tags), (ev.photos || []).length, ev.driveFolderId, unlockedCache.has(evId)]);
+      entry.snapshot = buildLandmarkSnapshot(ev);
     }
 
     // =========================================================================
@@ -3402,7 +3480,7 @@
         else if (document.getElementById("modal-album").classList.contains("open")) closeModal("modal-album");
         else if (document.getElementById("modal-unlock").classList.contains("open")) closeModal("modal-unlock");
         else if (document.getElementById("modal-teacher-login").classList.contains("open")) closeModal("modal-teacher-login");
-        else if (isPickingLocation) stopPlacementMode();
+        else if (isPickingLocation || dragState) stopPlacementMode(true);
       } else if (document.getElementById("modal-lightbox").classList.contains("open")) {
         if (e.code === "ArrowLeft") stepLightbox(-1);
         if (e.code === "ArrowRight") stepLightbox(1);
@@ -3416,17 +3494,83 @@
     const pointer = new THREE.Vector2();
     let pointerDownPos = { x: 0, y: 0 };
 
-    renderer.domElement.addEventListener("pointerdown", (e) => {
-      pointerDownPos.x = e.clientX;
-      pointerDownPos.y = e.clientY;
-    });
+    function applyLandmarkLivePosition(evId, x, z) {
+      const snappedX = Math.round(x * 2) / 2;
+      const snappedZ = Math.round(z * 2) / 2;
+      const entry = landmarkMap.get(evId);
+      const y = groundHeightAt(snappedX, snappedZ);
+      if (entry) {
+        entry.baseY = y;
+        entry.group.position.set(snappedX, y, snappedZ);
+      }
+      placePreview.visible = true;
+      placePreview.position.set(snappedX, y + 0.14, snappedZ);
+      if (dragState && dragState.eventId === evId) {
+        dragState.curX = snappedX;
+        dragState.curZ = snappedZ;
+        const islName = detectIslandId(snappedX, snappedZ) === "main" ? "主島" : (SATELLITES[detectIslandId(snappedX, snappedZ)]?.name || "島嶼");
+        const bannerText = document.getElementById("placement-banner-text");
+        if (bannerText) {
+          bannerText.textContent = `拖拉移動中 → ${islName} (${snappedX.toFixed(1)}, ${snappedZ.toFixed(1)})`;
+        }
+        if (dragState.fromForm) {
+          document.getElementById("ev-x").value = snappedX.toFixed(1);
+          document.getElementById("ev-z").value = snappedZ.toFixed(1);
+          document.getElementById("ev-island").value = detectIslandId(snappedX, snappedZ);
+        }
+      }
+    }
 
-    renderer.domElement.addEventListener("pointermove", (e) => {
-      if (!isPickingLocation && landmarkClickTargets.length === 0) return;
+    function updatePointerNDC(e) {
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
+    }
+
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      pointerDownPos.x = e.clientX;
+      pointerDownPos.y = e.clientY;
+      if (dragState && teacherAuthed) {
+        updatePointerNDC(e);
+        const entry = landmarkMap.get(dragState.eventId);
+        if (entry) {
+          const hits = raycaster.intersectObject(entry.hitMesh, false);
+          if (hits.length > 0) {
+            dragState.isDragging = true;
+            dragState.moved = false;
+            controls.enabled = false;
+            renderer.domElement.style.cursor = "grabbing";
+            e.preventDefault();
+          }
+        }
+      }
+    });
+
+    renderer.domElement.addEventListener("pointermove", (e) => {
+      if (!isPickingLocation && !dragState && landmarkClickTargets.length === 0) return;
+      updatePointerNDC(e);
+
+      if (dragState && dragState.isDragging) {
+        const hit = raycaster.intersectObjects(walkableTerrains, false);
+        if (hit.length > 0 && groundHeightAt(hit[0].point.x, hit[0].point.z) >= 0.35) {
+          dragState.moved = true;
+          applyLandmarkLivePosition(dragState.eventId, hit[0].point.x, hit[0].point.z);
+        }
+        return;
+      }
+
+      if (dragState) {
+        const entry = landmarkMap.get(dragState.eventId);
+        const hitL = entry ? raycaster.intersectObject(entry.hitMesh, false) : [];
+        if (hitL.length > 0) {
+          renderer.domElement.style.cursor = "grab";
+          return;
+        }
+        const hitG = raycaster.intersectObjects(walkableTerrains, false);
+        renderer.domElement.style.cursor = (hitG.length > 0 && groundHeightAt(hitG[0].point.x, hitG[0].point.z) >= 0.35) ? "crosshair" : "default";
+        return;
+      }
 
       if (isPickingLocation) {
         const hit = raycaster.intersectObjects(walkableTerrains, false);
@@ -3446,15 +3590,37 @@
     });
 
     renderer.domElement.addEventListener("pointerup", (e) => {
+      if (dragState && dragState.isDragging) {
+        dragState.isDragging = false;
+        controls.enabled = true;
+        renderer.domElement.style.cursor = "grab";
+        if (dragState.moved) {
+          spawnBurst(dragState.curX, groundHeightAt(dragState.curX, dragState.curZ) + 0.8, dragState.curZ, 12, "dust");
+        }
+        return;
+      }
+
       const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
       if (moved > 8) return; // Ignore orbit drags
 
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(pointer, camera);
+      updatePointerNDC(e);
 
-      // Placement mode for teacher
+      // Drag-reposition mode: clicking any valid land also moves the active landmark right there
+      if (dragState) {
+        const hits = raycaster.intersectObjects(walkableTerrains, false);
+        if (hits.length > 0) {
+          const pt = hits[0].point;
+          if (groundHeightAt(pt.x, pt.z) < 0.35) {
+            showToast("請點選主島或衛星小島的陸地範圍", "error");
+            return;
+          }
+          applyLandmarkLivePosition(dragState.eventId, pt.x, pt.z);
+          spawnBurst(dragState.curX, groundHeightAt(dragState.curX, dragState.curZ) + 0.8, dragState.curZ, 14, "dust");
+        }
+        return;
+      }
+
+      // Placement mode for teacher (new event)
       if (isPickingLocation) {
         const hits = raycaster.intersectObjects(walkableTerrains, false);
         if (hits.length > 0) {
@@ -3989,7 +4155,7 @@
     });
 
     // =========================================================================
-    // Student Unlock Modal & Polaroid Album + JSZip Download
+    // Student Unlock Modal & Polaroid Album + Drive Link
     // =========================================================================
     function openUnlockModal(ev) {
       activeUnlockEvent = ev;
@@ -4033,17 +4199,23 @@
       try {
         let ok = false;
         let photos = [];
+        let driveFolderUrl = "";
+        let coverFromRes = "";
         let message = "密碼不正確，請再試一次";
 
         if (isCloudMode) {
           const res = await gasRequest("unlock", { eventId: activeUnlockEvent.id, password: pass });
           ok = Boolean(res?.ok);
           photos = Array.isArray(res?.photos) ? res.photos : [];
+          driveFolderUrl = String(res?.driveFolderUrl || "").trim();
+          coverFromRes = String(res?.coverImage || "").trim();
           if (res?.message) message = res.message;
         } else {
           if (pass === String(activeUnlockEvent.password || "")) {
             ok = true;
             photos = Array.isArray(activeUnlockEvent.photos) ? activeUnlockEvent.photos : [];
+            const fid = extractDriveFolderId(activeUnlockEvent.driveFolderId);
+            if (fid) driveFolderUrl = `https://drive.google.com/drive/folders/${encodeURIComponent(fid)}`;
           }
         }
 
@@ -4058,9 +4230,15 @@
         }
 
         // Celebration unlock!
-        unlockedCache.set(activeUnlockEvent.id, photos);
-        unlockedPasswords.set(activeUnlockEvent.id, pass);
         const ev = activeUnlockEvent;
+        if (coverFromRes && !ev.coverImage) {
+          ev.coverImage = coverFromRes;
+        }
+        if (driveFolderUrl) {
+          unlockedDriveUrls.set(ev.id, driveFolderUrl);
+        }
+        unlockedCache.set(ev.id, photos);
+        unlockedPasswords.set(ev.id, pass);
         closeModal("modal-unlock");
         playChime("unlock");
 
@@ -4084,28 +4262,99 @@
       }
     });
 
+    function resolveEventDriveUrl(ev) {
+      if (!ev) return "";
+      const cached = unlockedDriveUrls.get(ev.id);
+      if (cached) return cached;
+      if (teacherAuthed || !isCloudMode) {
+        const fid = extractDriveFolderId(ev.driveFolderId);
+        if (fid) return `https://drive.google.com/drive/folders/${encodeURIComponent(fid)}`;
+      }
+      return "";
+    }
+
+    function updateZipButtonLabel() {
+      const label = document.getElementById("zip-btn-label");
+      const btn = document.getElementById("btn-download-zip");
+      if (!label || !btn) return;
+      if (selectedPhotoIndices.size > 0) {
+        label.textContent = `打包所選 ${selectedPhotoIndices.size} 張 (.zip)`;
+      } else {
+        label.textContent = "一鍵打包全部照片 (.zip)";
+      }
+      btn.disabled = activeLightboxPhotos.length === 0;
+    }
+
     function openAlbumModal(ev, photos) {
       activeAlbumEvent = ev;
-      activeLightboxPhotos = photos || [];
-      document.getElementById("album-meta").textContent = `${ev.group}組  ·  ${ev.date || "校園活動"}  ·  共 ${activeLightboxPhotos.length} 張照片`;
+      const driveUrl = resolveEventDriveUrl(ev);
+      const rawPhotos = Array.isArray(photos) ? photos : [];
+      const displayPhotos = rawPhotos.length > 0
+        ? rawPhotos
+        : (ev.coverImage ? [{ id: "cover", caption: "活動封面預覽", url: ev.coverImage, viewUrl: driveUrl }] : []);
+      activeLightboxPhotos = displayPhotos;
+      selectedPhotoIndices.clear();
+
+      const metaParts = [
+        `${ev.group}組`,
+        ev.date || "校園活動",
+        displayPhotos.length > 0 ? `共 ${displayPhotos.length} 張` : "尚無預覽",
+        driveUrl ? "已連結 Google Drive" : "",
+      ].filter(Boolean);
+      document.getElementById("album-meta").textContent = metaParts.join("  ·  ");
       document.getElementById("album-title").textContent = ev.title;
       document.getElementById("album-tags").textContent = formatTagsInline(ev.tags);
-      document.getElementById("zip-btn-label").textContent = "一鍵打包全部照片 (.zip)";
-      document.getElementById("btn-download-zip").disabled = activeLightboxPhotos.length === 0;
+      updateZipButtonLabel();
+
+      const driveBtn = document.getElementById("btn-open-drive");
+      if (driveUrl) {
+        driveBtn.href = driveUrl;
+        driveBtn.classList.remove("hidden");
+        driveBtn.classList.add("flex");
+      } else {
+        driveBtn.href = "#";
+        driveBtn.classList.add("hidden");
+        driveBtn.classList.remove("flex");
+      }
 
       const grid = document.getElementById("album-grid");
       const empty = document.getElementById("album-empty");
       grid.textContent = "";
 
-      if (activeLightboxPhotos.length === 0) {
+      if (displayPhotos.length === 0) {
+        document.getElementById("album-empty-title").textContent = driveUrl ? "已解鎖 Google Drive 雲端相簿" : "目前尚無預覽照片";
+        document.getElementById("album-empty-desc").textContent = driveUrl
+          ? "請點擊上方「開啟雲端相簿」按鈕瀏覽與下載全部照片。"
+          : "教師可於後台為此活動上傳一張封面預覽圖，並貼上 Google Drive 資料夾連結。";
         empty.classList.remove("hidden");
       } else {
         empty.classList.add("hidden");
         const tilts = [-1.4, 1.2, -0.7, 1.6, -1.1, 0.8];
-        activeLightboxPhotos.forEach((photo, idx) => {
+        displayPhotos.forEach((photo, idx) => {
           const card = document.createElement("article");
-          card.className = "polaroid-card flex flex-col";
+          card.className = "polaroid-card relative flex flex-col transition-shadow";
           card.style.transform = `rotate(${tilts[idx % tilts.length]}deg)`;
+
+          // Selection checkbox for selective ZIP download
+          const selWrap = document.createElement("label");
+          selWrap.className = "absolute left-4 top-4 z-10 flex cursor-pointer items-center gap-1 rounded-full bg-white/92 px-2 py-1 text-[10px] font-extrabold text-[#5c4330] shadow-sm hover:bg-white";
+          selWrap.addEventListener("click", (evt) => evt.stopPropagation());
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.className = "h-3.5 w-3.5 accent-[#53bea9] cursor-pointer";
+          cb.addEventListener("change", () => {
+            if (cb.checked) {
+              selectedPhotoIndices.add(idx);
+              card.style.boxShadow = "0 0 0 3px #53bea9, 0 10px 24px rgba(32, 48, 42, 0.16)";
+            } else {
+              selectedPhotoIndices.delete(idx);
+              card.style.boxShadow = "";
+            }
+            updateZipButtonLabel();
+          });
+          const selTxt = document.createElement("span");
+          selTxt.textContent = "選取";
+          selWrap.append(cb, selTxt);
 
           const imgWrap = document.createElement("button");
           imgWrap.type = "button";
@@ -4133,6 +4382,22 @@
           cap.className = "min-w-0 truncate text-xs font-extrabold text-[#4a3525]";
           cap.textContent = photo.caption || `照片 #${idx + 1}`;
 
+          const actionGroup = document.createElement("div");
+          actionGroup.className = "flex items-center gap-1.5 shrink-0";
+
+          const openTargetUrl = photo.viewUrl || driveUrl;
+          if (openTargetUrl) {
+            const viewLink = document.createElement("a");
+            viewLink.href = openTargetUrl;
+            viewLink.target = "_blank";
+            viewLink.rel = "noopener noreferrer";
+            viewLink.title = photo.id === "cover" ? "前往雲端相簿" : "開啟雲端原圖";
+            viewLink.className = "ac-btn shrink-0 rounded-lg border border-[#dfd2bc] bg-white px-2 py-1 text-[11px] font-extrabold text-[#6c5340] hover:bg-[#faf4e8] whitespace-nowrap";
+            viewLink.textContent = "↗";
+            viewLink.addEventListener("click", (evt) => evt.stopPropagation());
+            actionGroup.appendChild(viewLink);
+          }
+
           const dlBtn = document.createElement("button");
           dlBtn.type = "button";
           dlBtn.className = "ac-btn shrink-0 rounded-lg bg-[#e6f5f2] px-2.5 py-1 text-[11px] font-extrabold text-[#2a8675] hover:bg-[#d2eee8] whitespace-nowrap";
@@ -4141,9 +4406,10 @@
             evt.stopPropagation();
             downloadSinglePhoto(photo, `${ev.title}_${String(idx + 1).padStart(2, "0")}`);
           });
+          actionGroup.appendChild(dlBtn);
 
-          metaRow.append(cap, dlBtn);
-          card.append(imgWrap, metaRow);
+          metaRow.append(cap, actionGroup);
+          card.append(selWrap, imgWrap, metaRow);
           grid.appendChild(card);
         });
       }
@@ -4178,6 +4444,17 @@
       img.alt = p.caption || "活動照片";
       document.getElementById("lightbox-caption").textContent = p.caption || `照片 #${activeLightboxIndex + 1}`;
       document.getElementById("lightbox-index").textContent = `${activeLightboxIndex + 1} / ${activeLightboxPhotos.length}`;
+
+      const driveUrl = p.viewUrl || resolveEventDriveUrl(activeAlbumEvent);
+      const openLink = document.getElementById("lightbox-open-drive");
+      if (driveUrl) {
+        openLink.href = driveUrl;
+        openLink.classList.remove("hidden");
+        openLink.classList.add("flex");
+      } else {
+        openLink.classList.add("hidden");
+        openLink.classList.remove("flex");
+      }
     }
 
     document.getElementById("close-lightbox").addEventListener("click", closeLightbox);
@@ -4242,6 +4519,9 @@
 
     document.getElementById("btn-download-zip").addEventListener("click", async () => {
       if (!activeAlbumEvent || activeLightboxPhotos.length === 0) return;
+      const targetIndices = selectedPhotoIndices.size > 0
+        ? Array.from(selectedPhotoIndices).sort((a, b) => a - b)
+        : activeLightboxPhotos.map((_, i) => i);
       const btn = document.getElementById("btn-download-zip");
       const label = document.getElementById("zip-btn-label");
       btn.disabled = true;
@@ -4251,8 +4531,9 @@
         let successCount = 0;
         let failedCount = 0;
         let firstError = "";
-        for (let i = 0; i < activeLightboxPhotos.length; i++) {
-          label.textContent = `打包中 ${i + 1}/${activeLightboxPhotos.length}...`;
+        for (let k = 0; k < targetIndices.length; k++) {
+          const i = targetIndices[k];
+          label.textContent = `打包中 ${k + 1}/${targetIndices.length}...`;
           try {
             const p = activeLightboxPhotos[i];
             const blob = await fetchPhotoBlob(p, activeAlbumEvent.id);
@@ -4288,8 +4569,7 @@
       } catch (err) {
         showToast(err.message || "打包失敗，請稍後再試", "error");
       } finally {
-        label.textContent = "一鍵打包全部照片 (.zip)";
-        btn.disabled = false;
+        updateZipButtonLabel();
       }
     });
 
@@ -4383,9 +4663,10 @@
     });
     document.getElementById("close-drawer").addEventListener("click", () => {
       document.getElementById("teacher-drawer").classList.remove("open");
-      stopPlacementMode();
+      if (!dragState) stopPlacementMode();
     });
     document.getElementById("btn-teacher-logout").addEventListener("click", () => {
+      stopPlacementMode(true);
       teacherAuthed = false;
       teacherPassToken = "";
       updateAuthUI();
@@ -4592,7 +4873,9 @@
         title.textContent = ev.title;
         const sub = document.createElement("p");
         sub.className = "text-[11px] font-semibold text-[#8a705a] mt-0.5 tabular-nums";
-        const photoBadge = ev.driveFolderId ? "Drive 雲端相簿" : `${(ev.photos || []).length} 張`;
+        const photoBadge = ev.driveFolderId
+          ? (ev.coverImage ? "Drive 相簿 · 含封面" : "Drive 雲端相簿")
+          : (ev.coverImage ? "含封面預覽" : `${(ev.photos || []).length} 張`);
         sub.textContent = `密碼：${ev.password || "雲端保護"} · (${Number(ev.x).toFixed(1)}, ${Number(ev.z).toFixed(1)}) · ${photoBadge}`;
         info.append(meta, title, sub);
 
@@ -4634,6 +4917,7 @@
             if (evSem !== activeSemester) switchSemester(evSem, false);
             const by = groundHeightAt(ev.x, ev.z);
             glideCameraTo(new THREE.Vector3(ev.x, by + 2, ev.z), new THREE.Vector3(ev.x + 8, by + 11, ev.z + 13));
+            startDragReposition(ev, false);
           }),
           mkBtn("相簿", "bg-[#e3f5f1] text-[#278270]", () => {
             const photos = unlockedCache.get(ev.id) || ev.photos || [];
@@ -4718,8 +5002,8 @@
       document.getElementById("ev-tags").value = "";
       renderFormTagHelpers();
       document.getElementById("ev-drive").value = "";
-      formDraftPhotos = [];
-      renderFormPhotoPreview();
+      formCoverImage = "";
+      renderFormCoverPreview();
       document.getElementById("form-mode-title").textContent = "新增島嶼活動";
       document.getElementById("btn-save-event").textContent = "新增並長出 3D 地標";
       document.getElementById("form-event-error").classList.add("hidden");
@@ -4741,8 +5025,8 @@
       document.getElementById("ev-tags").value = normalizeTags(ev.tags).join(", ");
       renderFormTagHelpers();
       document.getElementById("ev-drive").value = ev.driveFolderId || "";
-      formDraftPhotos = Array.isArray(ev.photos) ? ev.photos.map((p) => ({ ...p })) : [];
-      renderFormPhotoPreview();
+      formCoverImage = String(ev.coverImage || "");
+      renderFormCoverPreview();
       document.getElementById("form-mode-title").textContent = "編輯活動地標";
       document.getElementById("btn-save-event").textContent = "儲存變更並更新島嶼";
       document.getElementById("form-event-error").classList.add("hidden");
@@ -4770,22 +5054,131 @@
 
     document.getElementById("btn-reset-form").addEventListener("click", resetEventForm);
 
-    // Interactive map coordinate picking
-    function stopPlacementMode() {
+    // Interactive map coordinate picking & direct 3D landmark drag-reposition
+    function stopPlacementMode(revert = false) {
+      if (revert && dragState) {
+        const entry = landmarkMap.get(dragState.eventId);
+        const origY = groundHeightAt(dragState.origX, dragState.origZ);
+        if (entry) {
+          entry.baseY = origY;
+          entry.group.position.set(dragState.origX, origY, dragState.origZ);
+        }
+        if (dragState.fromForm) {
+          document.getElementById("ev-x").value = dragState.origX.toFixed(1);
+          document.getElementById("ev-z").value = dragState.origZ.toFixed(1);
+          document.getElementById("ev-island").value = detectIslandId(dragState.origX, dragState.origZ);
+        }
+      }
+      controls.enabled = true;
       isPickingLocation = false;
+      dragState = null;
       placePreview.visible = false;
       document.getElementById("placement-banner").classList.remove("active");
+      document.getElementById("btn-save-placement").classList.add("hidden");
+      document.getElementById("placement-banner-text").textContent = "請點擊島上綠地或沙灘選擇新地標位置";
       renderer.domElement.style.cursor = "default";
     }
+
+    function startDragReposition(ev, fromForm = false) {
+      if (!ev) return;
+      const origX = Number(ev.x) || 0;
+      const origZ = Number(ev.z) || 0;
+      isPickingLocation = false;
+      dragState = {
+        eventId: ev.id,
+        origX,
+        origZ,
+        curX: origX,
+        curZ: origZ,
+        isDragging: false,
+        fromForm,
+        moved: false,
+      };
+      const y = groundHeightAt(origX, origZ);
+      placePreview.visible = true;
+      placePreview.position.set(origX, y + 0.14, origZ);
+      document.getElementById("placement-banner-text").textContent = `拖曳「${ev.title}」或點擊陸地調整位置`;
+      document.getElementById("btn-save-placement").classList.remove("hidden");
+      document.getElementById("placement-banner").classList.add("active");
+      if (!fromForm) {
+        // Minimize drawer temporarily on smaller screens so teacher sees the full island
+        document.getElementById("teacher-drawer").classList.remove("open");
+      }
+      showToast("可直接拖曳地標，或點擊島嶼地面移動位置", "info");
+    }
+
+    document.getElementById("btn-save-placement").addEventListener("click", async () => {
+      if (!dragState) {
+        stopPlacementMode(false);
+        return;
+      }
+      const st = dragState;
+      const ev = events.find((item) => item.id === st.eventId);
+      if (!ev) {
+        stopPlacementMode(false);
+        return;
+      }
+      if (st.fromForm) {
+        document.getElementById("ev-x").value = st.curX.toFixed(1);
+        document.getElementById("ev-z").value = st.curZ.toFixed(1);
+        document.getElementById("ev-island").value = detectIslandId(st.curX, st.curZ);
+        stopPlacementMode(false);
+        showToast(`已更新位置 (${st.curX.toFixed(1)}, ${st.curZ.toFixed(1)})，記得點「儲存變更」`, "success");
+        return;
+      }
+      const saveBtn = document.getElementById("btn-save-placement");
+      saveBtn.disabled = true;
+      const updated = { ...ev, x: st.curX, z: st.curZ };
+      try {
+        if (isCloudMode) {
+          const payload = { ...updated, password: "", photos: [] };
+          delete payload.coverImage;
+          const res = await gasRequest("updateEvent", {
+            teacherPass: teacherPassToken,
+            event: payload,
+          });
+          if (!res?.ok) throw new Error(res?.message || "儲存位置失敗");
+        }
+        const idx = events.findIndex((item) => item.id === ev.id);
+        if (idx >= 0) events[idx] = updated;
+        if (!isCloudMode) saveLocalEvents(events);
+        const entry = landmarkMap.get(ev.id);
+        if (entry) {
+          entry.snapshot = buildLandmarkSnapshot(updated);
+        }
+        playChime("spawn");
+        spawnBurst(st.curX, groundHeightAt(st.curX, st.curZ) + 1.0, st.curZ, 22, "confetti");
+        stopPlacementMode(false);
+        renderTeacherList();
+        showToast(`已儲存「${updated.title}」新位置！`, "success");
+      } catch (err) {
+        showToast(err.message || "儲存位置失敗", "error");
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+
     document.getElementById("btn-pick-location").addEventListener("click", () => {
+      const editId = document.getElementById("ev-id").value.trim();
+      const ev = editId ? events.find((item) => item.id === editId) : null;
+      if (ev) {
+        const evSem = normalizeSemester(ev.semester);
+        if (evSem !== activeSemester) switchSemester(evSem, false);
+        const by = groundHeightAt(ev.x, ev.z);
+        glideCameraTo(new THREE.Vector3(ev.x, by + 2, ev.z), new THREE.Vector3(ev.x + 8, by + 11, ev.z + 13));
+        startDragReposition(ev, true);
+        return;
+      }
       isPickingLocation = true;
+      document.getElementById("btn-save-placement").classList.add("hidden");
+      document.getElementById("placement-banner-text").textContent = "請點擊島上綠地或沙灘選擇新地標位置";
       document.getElementById("placement-banner").classList.add("active");
       showToast("請直接點擊 3D 島嶼地面選擇位置", "info");
     });
-    document.getElementById("btn-cancel-placement").addEventListener("click", stopPlacementMode);
+    document.getElementById("btn-cancel-placement").addEventListener("click", () => stopPlacementMode(true));
 
-    // Compress local uploaded photos via Canvas so localStorage remains fast and happy
-    function compressImageFile(file) {
+    // Compress single cover image under Google Sheets' 50,000-character cell limit (max 45,000 chars)
+    function compressCoverImage(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = () => reject(new Error("讀取圖片失敗"));
@@ -4793,19 +5186,30 @@
           const img = new Image();
           img.onerror = () => reject(new Error("解析圖片失敗"));
           img.onload = () => {
-            const maxDim = 1080;
-            let w = img.width;
-            let h = img.height;
-            if (w > maxDim || h > maxDim) {
-              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            const maxChars = 45000;
+            const dims = [480, 360, 280];
+            const qualities = [0.76, 0.62, 0.48, 0.36];
+            for (const maxDim of dims) {
+              let w = img.width;
+              let h = img.height;
+              if (w > maxDim || h > maxDim) {
+                if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                else { w = Math.round((w * maxDim) / h); h = maxDim; }
+              }
+              const c = document.createElement("canvas");
+              c.width = w;
+              c.height = h;
+              const ctx = c.getContext("2d");
+              ctx.drawImage(img, 0, 0, w, h);
+              for (const q of qualities) {
+                const url = c.toDataURL("image/jpeg", q);
+                if (url.length <= maxChars) {
+                  resolve(url);
+                  return;
+                }
+              }
             }
-            const c = document.createElement("canvas");
-            c.width = w;
-            c.height = h;
-            const ctx = c.getContext("2d");
-            ctx.drawImage(img, 0, 0, w, h);
-            resolve(c.toDataURL("image/jpeg", 0.80));
+            reject(new Error("圖片過大，無法壓縮至試算表限制內，請換一張較簡單的圖片"));
           };
           img.src = reader.result;
         };
@@ -4813,47 +5217,46 @@
       });
     }
 
-    function renderFormPhotoPreview() {
-      const box = document.getElementById("form-photo-preview");
+    function renderFormCoverPreview() {
+      const box = document.getElementById("form-cover-preview");
+      const status = document.getElementById("form-cover-status");
       box.textContent = "";
-      document.getElementById("form-photo-count").textContent = `${formDraftPhotos.length} 張`;
-      formDraftPhotos.forEach((p, idx) => {
-        const wrap = document.createElement("div");
-        wrap.className = "relative aspect-square overflow-hidden rounded-lg border border-[#e3d6c0] bg-white";
-        const img = document.createElement("img");
-        img.src = p.url;
-        img.alt = p.caption || "上傳預覽";
-        img.className = "h-full w-full object-cover";
-        const del = document.createElement("button");
-        del.type = "button";
-        del.className = "absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/65 text-[10px] font-bold text-white";
-        del.textContent = "×";
-        del.addEventListener("click", () => {
-          formDraftPhotos.splice(idx, 1);
-          renderFormPhotoPreview();
-        });
-        wrap.append(img, del);
-        box.appendChild(wrap);
+      if (!formCoverImage) {
+        status.textContent = "未上傳";
+        return;
+      }
+      status.textContent = "已選取 1 張";
+      const wrap = document.createElement("div");
+      wrap.className = "relative max-w-[220px] aspect-[4/3] overflow-hidden rounded-xl border border-[#e3d6c0] bg-white shadow-sm";
+      const img = document.createElement("img");
+      img.src = formCoverImage;
+      img.alt = "活動封面預覽";
+      img.className = "h-full w-full object-cover";
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "ac-btn absolute right-1.5 top-1.5 rounded-lg bg-black/70 px-2 py-1 text-[10px] font-bold text-white hover:bg-black/85";
+      del.textContent = "移除封面";
+      del.addEventListener("click", () => {
+        formCoverImage = "";
+        renderFormCoverPreview();
       });
+      wrap.append(img, del);
+      box.appendChild(wrap);
     }
 
-    document.getElementById("ev-files").addEventListener("change", async (e) => {
-      const files = Array.from(e.target.files || []);
-      if (files.length === 0) return;
-      showToast(`正在處理 ${files.length} 張照片...`, "info");
-      for (const f of files) {
-        try {
-          const dataUrl = await compressImageFile(f);
-          formDraftPhotos.push({
-            id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            caption: f.name.replace(/\.[^.]+$/, ""),
-            url: dataUrl,
-          });
-        } catch (_) {}
+    document.getElementById("ev-cover-file").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      showToast("正在壓縮封面預覽圖...", "info");
+      try {
+        formCoverImage = await compressCoverImage(file);
+        renderFormCoverPreview();
+        showToast("已設定活動封面預覽圖！", "success");
+      } catch (err) {
+        showToast(err.message || "圖片處理失敗", "error");
+      } finally {
+        e.target.value = "";
       }
-      e.target.value = "";
-      renderFormPhotoPreview();
-      showToast(`已加入 ${files.length} 張預覽照片`, "success");
     });
 
     document.getElementById("form-event").addEventListener("submit", async (e) => {
@@ -4882,6 +5285,7 @@
       const clamped = clampToWalkable(x, z);
       const tags = normalizeTags(document.getElementById("ev-tags").value);
       const semester = normalizeSemester(document.getElementById("ev-semester").value);
+      const existingEv = id ? events.find((item) => item.id === id) : null;
       const eventData = {
         id: id || `ev-${Date.now()}`,
         semester,
@@ -4894,7 +5298,8 @@
         z: Math.round(clamped.z * 2) / 2,
         tags,
         driveFolderId,
-        photos: isCloudMode ? [] : formDraftPhotos,
+        coverImage: formCoverImage,
+        photos: isCloudMode ? [] : (existingEv && Array.isArray(existingEv.photos) ? existingEv.photos : []),
       };
 
       const btn = document.getElementById("btn-save-event");
@@ -4910,7 +5315,12 @@
         if (id) {
           const idx = events.findIndex((item) => item.id === id);
           if (idx >= 0) events[idx] = eventData;
-          if (unlockedCache.has(id)) unlockedCache.set(id, eventData.photos);
+          if (unlockedCache.has(id) && !isCloudMode) unlockedCache.set(id, eventData.photos);
+          if (unlockedDriveUrls.has(id) && driveFolderId) {
+            unlockedDriveUrls.set(id, `https://drive.google.com/drive/folders/${encodeURIComponent(driveFolderId)}`);
+          } else if (!driveFolderId) {
+            unlockedDriveUrls.delete(id);
+          }
           showToast(`已更新「${eventData.title}」`, "success");
         } else {
           events.push(eventData);
@@ -4945,6 +5355,8 @@
         }
         events = events.filter((e) => e.id !== id);
         unlockedCache.delete(id);
+        unlockedDriveUrls.delete(id);
+        unlockedPasswords.delete(id);
         pendingDeleteId = null;
         if (!isCloudMode) saveLocalEvents(events);
         syncLandmarksToEvents();
@@ -5019,6 +5431,7 @@
               z: evZ,
               tags: normalizeTags(item.tags),
               driveFolderId: String(item.driveFolderId || ""),
+              coverImage: String(item.coverImage || ""),
               photos: Array.isArray(item.photos) ? item.photos : [],
             };
           });
@@ -5027,6 +5440,8 @@
             saveUnlockedSatellites();
           }
           unlockedCache.clear();
+          unlockedDriveUrls.clear();
+          unlockedPasswords.clear();
           activeSemester = data.activeSemester ? normalizeSemester(data.activeSemester) : DEFAULT_SEMESTER;
           syncSatelliteIslands();
           syncLandmarksToEvents();
