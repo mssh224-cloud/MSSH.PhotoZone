@@ -679,17 +679,19 @@
               class="w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#4a3525] outline-none focus:border-[#53bea9]" />
           </div>
 
-          <!-- Single cover preview image -->
+          <!-- Single cover preview image (URL or upload) -->
           <div class="rounded-2xl border border-dashed border-[#d4c3a7] bg-[#faf5ea] p-3.5">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-extrabold text-[#5c4330]">活動封面預覽圖（選 1 張）</span>
-              <span id="form-cover-status" class="text-[11px] font-bold text-[#8a705a]">未上傳</span>
+              <label for="ev-cover-url" class="text-xs font-extrabold text-[#5c4330]">活動封面預覽圖（貼連結或傳 1 張）</label>
+              <span id="form-cover-status" class="text-[11px] font-bold text-[#8a705a]">未設定</span>
             </div>
-            <p class="mt-1 text-[11px] text-[#8a705a]">上傳 1 張代表照片顯示在島上 3D 拍立得立牌；其餘照片由學生解鎖後直接前往 Google Drive 觀看與下載。</p>
-            <div class="mt-2.5 flex flex-wrap items-center gap-2">
-              <label class="ac-btn inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-[#389885] shadow-sm hover:bg-[#f0faf7]">
+            <p class="mt-1 text-[11px] text-[#8a705a]">可貼上圖片網址或 Google Drive 單張照片連結（記得設為「知道連結的任何人皆可檢視」），或上傳 1 張本機圖片。</p>
+            <input id="ev-cover-url" type="text" placeholder="貼上圖片網址、Google Drive 照片連結或檔案 ID"
+              class="mt-2.5 w-full rounded-xl border border-[#dfd2bc] bg-white px-3 py-2 text-xs font-semibold text-[#4a3525] outline-none focus:border-[#53bea9]" />
+            <div class="mt-2 flex flex-wrap items-center gap-2">
+              <label class="ac-btn inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-extrabold text-[#389885] shadow-sm hover:bg-[#f0faf7]">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
-                <span>選取 1 張封面圖</span>
+                <span>或從本機上傳 1 張</span>
                 <input id="ev-cover-file" type="file" accept="image/*" class="hidden" />
               </label>
             </div>
@@ -764,7 +766,7 @@
     // ・填入 GAS Web App URL 後，自動切換為「雲端模式」支援標準 JSON POST：
     //   listEvents / unlock / addEvent / updateEvent / deleteEvent
     // =========================================================================
-    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbzgRBtncWxNSVoxjUcHVcYoxt3LVZ2OXS5WbVxxwEYacmIGDvO5fbiA286gv3cL9XngNQ/exec";
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwTbtl8V80xFxC38PrqoCGOnpV4cL8dXOIhZeQ17Rv5pIg9cPOusgQY-t9WkXfwFPdi/exec";
     const DEFAULT_TEACHER_PASS = "JiaoWuChu";
     const STORAGE_KEY = "matsu_island_campus_events_v1";
     const SATELLITE_STORAGE_KEY = "matsu_island_satellites_v1";
@@ -1604,10 +1606,12 @@
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = maxAniso;
 
-      // Render uploaded single cover photo right inside the 3D polaroid frame
-      const coverSrc = String(ev.coverImage || "").trim();
+      // Render uploaded/linked single cover photo right inside the 3D polaroid frame
+      const coverSrc = normalizeCoverImageInput(ev.coverImage);
       if (coverSrc && (coverSrc.startsWith("data:image/") || coverSrc.startsWith("https://"))) {
+        let triedFallback = false;
         const img = new Image();
+        img.referrerPolicy = "no-referrer";
         if (coverSrc.startsWith("https://")) img.crossOrigin = "anonymous";
         img.onload = () => {
           const fw = 440;
@@ -1636,6 +1640,14 @@
           ctx.restore();
           drawBadges();
           tex.needsUpdate = true;
+        };
+        img.onerror = () => {
+          if (triedFallback) return;
+          const m = coverSrc.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/i);
+          if (m) {
+            triedFallback = true;
+            img.src = `https://drive.google.com/thumbnail?id=${encodeURIComponent(m[1])}&sz=w1000`;
+          }
         };
         img.src = coverSrc;
       }
@@ -4736,7 +4748,7 @@
       const rawPhotos = Array.isArray(photos) ? photos : [];
       const displayPhotos = rawPhotos.length > 0
         ? rawPhotos
-        : (ev.coverImage ? [{ id: "cover", caption: "活動封面預覽", url: ev.coverImage, viewUrl: driveUrl }] : []);
+        : (ev.coverImage ? [{ id: "cover", caption: "活動封面預覽", url: normalizeCoverImageInput(ev.coverImage), viewUrl: driveUrl }] : []);
       activeLightboxPhotos = displayPhotos;
       selectedPhotoIndices.clear();
 
@@ -5439,6 +5451,7 @@
       renderFormTagHelpers();
       document.getElementById("ev-drive").value = "";
       formCoverImage = "";
+      document.getElementById("ev-cover-url").value = "";
       renderFormCoverPreview();
       document.getElementById("form-mode-title").textContent = "新增島嶼活動";
       document.getElementById("btn-save-event").textContent = "新增並長出 3D 地標";
@@ -5461,7 +5474,8 @@
       document.getElementById("ev-tags").value = normalizeTags(ev.tags).join(", ");
       renderFormTagHelpers();
       document.getElementById("ev-drive").value = ev.driveFolderId || "";
-      formCoverImage = String(ev.coverImage || "");
+      formCoverImage = normalizeCoverImageInput(ev.coverImage);
+      document.getElementById("ev-cover-url").value = formCoverImage.startsWith("https://") ? formCoverImage : "";
       renderFormCoverPreview();
       document.getElementById("form-mode-title").textContent = "編輯活動地標";
       document.getElementById("btn-save-event").textContent = "儲存變更並更新島嶼";
@@ -5653,32 +5667,101 @@
       });
     }
 
+    function extractDriveFileId(raw) {
+      const s = String(raw || "").trim();
+      if (!s || /drive\.google\.com\/drive\/folders\//i.test(s)) return "";
+      const fileMatch = s.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+      if (fileMatch) return fileMatch[1];
+      const thumbMatch = s.match(/drive\.google\.com\/(?:thumbnail|open|uc)\?[^#]*\bid=([a-zA-Z0-9_-]+)/i);
+      if (thumbMatch) return thumbMatch[1];
+      const lh3Match = s.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/i);
+      if (lh3Match) return lh3Match[1];
+      if (/^[a-zA-Z0-9_-]{25,}$/.test(s)) return s;
+      return "";
+    }
+
+    function normalizeCoverImageInput(raw) {
+      const s = String(raw || "").trim();
+      if (!s) return "";
+      if (s.startsWith("data:image/")) return s;
+      const fid = extractDriveFileId(s);
+      if (fid) return `https://lh3.googleusercontent.com/d/${encodeURIComponent(fid)}=w1000`;
+      if (s.startsWith("https://")) return s;
+      return "";
+    }
+
     function renderFormCoverPreview() {
       const box = document.getElementById("form-cover-preview");
       const status = document.getElementById("form-cover-status");
       box.textContent = "";
       if (!formCoverImage) {
-        status.textContent = "未上傳";
+        status.textContent = "未設定";
         return;
       }
-      status.textContent = "已選取 1 張";
+      status.textContent = formCoverImage.includes("lh3.googleusercontent.com/d/")
+        ? "已轉換 Drive 預覽圖 ✓"
+        : (formCoverImage.startsWith("https://") ? "已設定連結 ✓" : "已上傳 1 張 ✓");
       const wrap = document.createElement("div");
       wrap.className = "relative max-w-[220px] aspect-[4/3] overflow-hidden rounded-xl border border-[#e3d6c0] bg-white shadow-sm";
       const img = document.createElement("img");
       img.src = formCoverImage;
       img.alt = "活動封面預覽";
+      img.referrerPolicy = "no-referrer";
       img.className = "h-full w-full object-cover";
+      let triedFb = false;
+      img.addEventListener("error", () => {
+        if (!triedFb) {
+          const m = formCoverImage.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/i);
+          if (m) {
+            triedFb = true;
+            img.src = `https://drive.google.com/thumbnail?id=${encodeURIComponent(m[1])}&sz=w1000`;
+            return;
+          }
+        }
+        img.style.display = "none";
+        const fb = document.createElement("div");
+        fb.className = "flex h-full w-full items-center justify-center p-3 text-center text-[11px] font-bold leading-snug text-[#9c6b4d]";
+        fb.textContent = "無法載入預覽，請確認連結為單張圖片且設為「知道連結者皆可檢視」";
+        wrap.appendChild(fb);
+      });
       const del = document.createElement("button");
       del.type = "button";
       del.className = "ac-btn absolute right-1.5 top-1.5 rounded-lg bg-black/70 px-2 py-1 text-[10px] font-bold text-white hover:bg-black/85";
       del.textContent = "移除封面";
       del.addEventListener("click", () => {
         formCoverImage = "";
+        document.getElementById("ev-cover-url").value = "";
         renderFormCoverPreview();
       });
       wrap.append(img, del);
       box.appendChild(wrap);
     }
+
+    function applyCoverUrlFromInput() {
+      const inp = document.getElementById("ev-cover-url");
+      const val = String(inp.value || "").trim();
+      if (!val) {
+        if (formCoverImage.startsWith("https://")) {
+          formCoverImage = "";
+          renderFormCoverPreview();
+        }
+        return;
+      }
+      const normalized = normalizeCoverImageInput(val);
+      if (normalized) {
+        formCoverImage = normalized;
+        if (normalized !== val) inp.value = normalized;
+        renderFormCoverPreview();
+      } else {
+        document.getElementById("form-cover-status").textContent = "連結格式不正確";
+      }
+    }
+
+    document.getElementById("ev-cover-url").addEventListener("input", applyCoverUrlFromInput);
+    document.getElementById("ev-cover-url").addEventListener("change", applyCoverUrlFromInput);
+    document.getElementById("ev-cover-url").addEventListener("paste", () => {
+      setTimeout(applyCoverUrlFromInput, 0);
+    });
 
     document.getElementById("ev-cover-file").addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
@@ -5686,6 +5769,7 @@
       showToast("正在壓縮封面預覽圖...", "info");
       try {
         formCoverImage = await compressCoverImage(file);
+        document.getElementById("ev-cover-url").value = "";
         renderFormCoverPreview();
         showToast("已設定活動封面預覽圖！", "success");
       } catch (err) {
@@ -5734,7 +5818,7 @@
         z: Math.round(clamped.z * 2) / 2,
         tags,
         driveFolderId,
-        coverImage: formCoverImage,
+        coverImage: normalizeCoverImageInput(formCoverImage || document.getElementById("ev-cover-url").value),
         photos: isCloudMode ? [] : (existingEv && Array.isArray(existingEv.photos) ? existingEv.photos : []),
       };
 

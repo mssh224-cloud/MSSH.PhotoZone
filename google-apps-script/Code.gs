@@ -652,8 +652,8 @@ function normalizeEventPayload_(id, ev, finalPass) {
     date: String(ev.date || "").trim().slice(0, 20),
     password: String(finalPass || "").trim().slice(0, 64),
     style: style,
-    x: Math.round(clampNum_(ev.x, -40, 40, 0) * 2) / 2,
-    z: Math.round(clampNum_(ev.z, -40, 40, 0) * 2) / 2,
+    x: Math.round(clampNum_(ev.x, -70, 70, 0) * 2) / 2,
+    z: Math.round(clampNum_(ev.z, -70, 70, 0) * 2) / 2,
     tags: cleanTags,
     driveFolderId: extractDriveFolderId_(ev.driveFolderId),
     coverImage: sanitizeCoverImage_(ev.coverImage),
@@ -662,9 +662,24 @@ function normalizeEventPayload_(id, ev, finalPass) {
 }
 
 function sanitizeCoverImage_(raw) {
-  const s = String(raw || "").trim();
+  let s = String(raw || "").trim();
   if (!s) return "";
-  if (s.indexOf("data:image/") === 0 || s.indexOf("https://") === 0) {
+  if (s.indexOf("data:image/") === 0) {
+    return s.length <= 48000 ? s : "";
+  }
+  if (!/drive\.google\.com\/drive\/folders\//i.test(s)) {
+    const fileMatch = s.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+    const paramMatch = s.match(/drive\.google\.com\/(?:thumbnail|open|uc)\?[^#]*\bid=([a-zA-Z0-9_-]+)/i);
+    const lh3Match = s.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/i);
+    const fid = (fileMatch && fileMatch[1])
+      || (paramMatch && paramMatch[1])
+      || (lh3Match && lh3Match[1])
+      || (/^[a-zA-Z0-9_-]{25,}$/.test(s) ? s : "");
+    if (fid) {
+      return "https://lh3.googleusercontent.com/d/" + encodeURIComponent(fid) + "=w1000";
+    }
+  }
+  if (s.indexOf("https://") === 0) {
     // Google Sheets 單一儲存格上限為 50,000 字元
     return s.length <= 48000 ? s : "";
   }
