@@ -655,11 +655,12 @@
               <option value="west">西嶼（木棧橋相連）</option>
               <option value="south">南嶼（搭船前往）</option>
               <option value="north">北嶼（搭船前往）</option>
+              <option value="abroad">國外島（搭機前往・國際教育）</option>
             </select>
             <div class="grid grid-cols-2 gap-3">
-              <input id="ev-x" type="number" step="0.5" min="-40" max="40" value="6"
+              <input id="ev-x" type="number" step="0.5" min="-70" max="70" value="6"
                 class="w-full rounded-xl border border-[#dfd2bc] bg-white px-3 py-2 text-sm font-semibold text-[#4a3525] tabular-nums outline-none focus:border-[#53bea9]" />
-              <input id="ev-z" type="number" step="0.5" min="-40" max="40" value="4"
+              <input id="ev-z" type="number" step="0.5" min="-70" max="70" value="4"
                 class="w-full rounded-xl border border-[#dfd2bc] bg-white px-3 py-2 text-sm font-semibold text-[#4a3525] tabular-nums outline-none focus:border-[#53bea9]" />
             </div>
           </div>
@@ -1155,7 +1156,7 @@
     const unlockedCache = new Map(); // eventId -> photos[]
     const unlockedDriveUrls = new Map(); // eventId -> verified Google Drive folder URL
     const unlockedPasswords = new Map(); // eventId -> verified password (memory only, for Drive download proxy)
-    let unlockedSatellites = ["east"]; // Default: East island with wooden bridge visible right away
+    let unlockedSatellites = ["east", "abroad"]; // Default: East bridge island + Overseas flight island visible right away
     let teacherAuthed = false;
     let teacherPassToken = "";
     let activeUnlockEvent = null;
@@ -1169,6 +1170,7 @@
     let dockCollapsed = false;
     let currentSheepIsland = "main";
     let boatTrip = null; // { curve, t, duration, destIsland, onArrive, wakeTimer }
+    let planeTrip = null; // { curve, t, duration, destIsland, onArrive, puffTimer }
     let activeTagFilter = ""; // "" means show all
     let teacherTagFilter = "";
     let teacherSearchQuery = "";
@@ -1711,10 +1713,20 @@
         dockBerth: { x: -13.0, z: -18.4 },
         landing: { x: -18.8, z: -24.2 },
       },
+      abroad: {
+        id: "abroad", name: "國外島", label: "搭機前往・國際教育", mode: "plane",
+        cx: 48.0, cz: -38.0, radius: 10.2, seed: 55,
+        bridge: null,
+        dockPos: { x: 39.7, z: -31.4 },
+        planeBerth: { x: 36.4, z: -28.8 },
+        landing: { x: 42.7, z: -33.8 },
+      },
     };
-    const SATELLITE_ORDER = ["east", "west", "south", "north"];
+    const SATELLITE_ORDER = ["east", "west", "south", "north", "abroad"];
     const MAIN_BERTH = { x: -3.3, z: 19.6 };
     const MAIN_LANDING = { x: 0.0, z: 10.6 };
+    const MAIN_PLANE_BERTH = { x: 15.6, z: -13.6 };
+    const MAIN_AIR_LANDING = { x: 6.8, z: -5.6 };
 
     function loadUnlockedSatellites() {
       try {
@@ -1722,11 +1734,13 @@
         if (raw) {
           const arr = JSON.parse(raw);
           if (Array.isArray(arr)) {
-            return arr.filter((id) => SATELLITE_ORDER.includes(id));
+            const valid = arr.filter((id) => SATELLITE_ORDER.includes(id));
+            if (!valid.includes("abroad")) valid.push("abroad");
+            return valid;
           }
         }
       } catch (_) {}
-      return ["east"];
+      return ["east", "abroad"];
     }
 
     function saveUnlockedSatellites() {
@@ -1953,14 +1967,14 @@
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xc7ecfa);
-    scene.fog = new THREE.Fog(0xd5f2fa, 46, 132);
+    scene.fog = new THREE.Fog(0xd5f2fa, 66, 178);
 
     // Mandatory studio environment map via RoomEnvironment (metallic locks, subtle bounce)
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
     pmremGenerator.dispose();
 
-    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 260);
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 320);
     const DEFAULT_CAM_POS = new THREE.Vector3(16.5, 19.5, 29.5);
     const DEFAULT_CAM_TARGET = new THREE.Vector3(0, 1.4, 0.5);
     camera.position.copy(DEFAULT_CAM_POS);
@@ -1970,7 +1984,7 @@
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.065;
     controls.minDistance = 10;
-    controls.maxDistance = 88;
+    controls.maxDistance = 115;
     controls.minPolarAngle = 0.28;
     controls.maxPolarAngle = Math.PI / 2.28;
     controls.enablePan = true;
@@ -2460,6 +2474,233 @@
       return g;
     }
 
+    // Seaplane Boarding Pier & Cute Q-Version Floatplane (for Overseas International Education Island!)
+    let flyingPlane = null;
+    let planePropeller = null;
+    const windsockFlags = [];
+
+    function makeWindsock() {
+      const wg = new THREE.Group();
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.055, 0.065, 2.35, 8),
+        new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.6 })
+      );
+      pole.position.y = 1.18;
+      pole.castShadow = true;
+      wg.add(pole);
+      const sock = new THREE.Group();
+      sock.position.set(0, 2.25, 0);
+      const colors = [0xef6f5a, 0xffffff, 0xef6f5a, 0xffffff];
+      for (let i = 0; i < 4; i++) {
+        const seg = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14 - i * 0.022, 0.16 - i * 0.022, 0.24, 10),
+          new THREE.MeshStandardMaterial({ color: colors[i], roughness: 0.72 })
+        );
+        seg.rotation.z = Math.PI / 2;
+        seg.position.x = 0.14 + i * 0.22;
+        sock.add(seg);
+      }
+      wg.add(sock);
+      windsockFlags.push(sock);
+      return wg;
+    }
+
+    function createAirPierAndPlane() {
+      const g = new THREE.Group();
+      const deckMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.82 });
+      const postMat = new THREE.MeshStandardMaterial({ map: darkWoodTex, roughness: 0.9 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x3b9cc9, roughness: 0.5 });
+      const lampMat = new THREE.MeshStandardMaterial({ color: 0xbdeeff, emissive: 0x5cc7ef, emissiveIntensity: 0.9 });
+
+      // North-east boarding pier facing Abroad Island (48, -38)
+      const pier = new THREE.Group();
+      pier.position.set(11.6, 0, -9.2);
+      pier.rotation.y = Math.atan2(48 - 11.6, -38 - (-9.2));
+
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.24, 6.2), deckMat);
+      deck.position.set(0, 0.58, 0.9);
+      deck.castShadow = true;
+      deck.receiveShadow = true;
+      pier.add(deck);
+
+      // Sky-blue painted edge stripe so it reads as an air boarding pier
+      for (const sx of [-1.22, 1.22]) {
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 6.22), trimMat);
+        strip.position.set(sx, 0.59, 0.9);
+        pier.add(strip);
+      }
+      for (const px of [-1.18, 1.18]) {
+        for (const pz of [-1.6, 1.0, 3.6]) {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 2.1, 8), postMat);
+          post.position.set(px, 0.08, pz);
+          post.castShadow = true;
+          pier.add(post);
+        }
+      }
+      const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), lampMat);
+      lantern.position.set(-1.18, 1.45, 3.6);
+      pier.add(lantern);
+
+      const sock = makeWindsock();
+      sock.position.set(1.38, 0.6, 2.6);
+      pier.add(sock);
+      g.add(pier);
+
+      // Cute Q-version floatplane (cream fuselage, teal wings, coral tail & spinning golden propeller!)
+      flyingPlane = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0xfff8eb, roughness: 0.36, metalness: 0.06 });
+      const tealMat = new THREE.MeshStandardMaterial({ color: 0x45b8ab, roughness: 0.38, metalness: 0.08 });
+      const coralMat = new THREE.MeshStandardMaterial({ color: 0xf07a60, roughness: 0.42 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x9be4ff, roughness: 0.14, metalness: 0.25, transparent: true, opacity: 0.85 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.32, metalness: 0.45 });
+
+      // Fuselage
+      const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.42, 2.9, 14), bodyMat);
+      fuselage.rotation.x = Math.PI / 2;
+      fuselage.scale.set(0.95, 1, 0.92);
+      fuselage.position.set(0, 0.72, 0.1);
+      fuselage.castShadow = true;
+      flyingPlane.add(fuselage);
+
+      // Rounded nose cone
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.64, 14, 10), coralMat);
+      nose.scale.set(0.95, 0.9, 0.78);
+      nose.position.set(0, 0.72, 1.5);
+      nose.castShadow = true;
+      flyingPlane.add(nose);
+
+      // Side coral racing stripe
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.18, 2.2), coralMat);
+      stripe.position.set(0, 0.68, 0.05);
+      flyingPlane.add(stripe);
+
+      // High main wing (sky teal with rounded tips)
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.18, 1.18), tealMat);
+      wing.position.set(0, 1.38, 0.32);
+      wing.castShadow = true;
+      flyingPlane.add(wing);
+      for (const sx of [-2.45, 2.45]) {
+        const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.59, 0.59, 0.18, 12), coralMat);
+        tip.scale.set(0.55, 1, 1);
+        tip.position.set(sx, 1.38, 0.32);
+        flyingPlane.add(tip);
+      }
+
+      // Wing struts
+      for (const sx of [-1.15, 1.15]) {
+        const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.85, 6), goldMat);
+        strut.position.set(sx, 1.0, 0.32);
+        strut.rotation.z = sx > 0 ? -0.45 : 0.45;
+        flyingPlane.add(strut);
+      }
+
+      // Open-top cute windshield (so you can see the sheep riding inside!)
+      const windshield = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.46, 0.52), glassMat);
+      windshield.position.set(0, 1.24, 0.88);
+      windshield.rotation.x = -0.35;
+      flyingPlane.add(windshield);
+
+      // Tail stabilizer & vertical fin
+      const tailH = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.12, 0.62), tealMat);
+      tailH.position.set(0, 0.92, -1.28);
+      tailH.castShadow = true;
+      flyingPlane.add(tailH);
+
+      const tailV = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.95, 0.78), coralMat);
+      tailV.position.set(0, 1.28, -1.28);
+      tailV.rotation.x = -0.22;
+      tailV.castShadow = true;
+      flyingPlane.add(tailV);
+
+      // Twin seaplane pontoon floats
+      for (const fx of [-0.78, 0.78]) {
+        const pontoon = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 2.75, 10), bodyMat);
+        pontoon.rotation.x = Math.PI / 2;
+        pontoon.position.set(fx, 0.08, 0.15);
+        pontoon.castShadow = true;
+        flyingPlane.add(pontoon);
+        const pNose = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), tealMat);
+        pNose.scale.set(1, 0.9, 1.3);
+        pNose.position.set(fx, 0.09, 1.52);
+        flyingPlane.add(pNose);
+        for (const fz of [-0.35, 0.65]) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.58, 6), postMat);
+          leg.position.set(fx * 0.78, 0.36, fz);
+          leg.rotation.z = fx > 0 ? 0.28 : -0.28;
+          flyingPlane.add(leg);
+        }
+      }
+
+      // Spinning golden nose propeller
+      planePropeller = new THREE.Group();
+      planePropeller.position.set(0, 0.72, 2.02);
+      const hub = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), goldMat);
+      planePropeller.add(hub);
+      for (let i = 0; i < 3; i++) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.95, 0.05), goldMat);
+        blade.position.set(0, 0.45, 0);
+        const bWrap = new THREE.Group();
+        bWrap.rotation.z = (i * Math.PI * 2) / 3;
+        bWrap.add(blade);
+        planePropeller.add(bWrap);
+      }
+      flyingPlane.add(planePropeller);
+
+      flyingPlane.position.set(MAIN_PLANE_BERTH.x, 0.16, MAIN_PLANE_BERTH.z);
+      flyingPlane.rotation.y = Math.atan2(48 - MAIN_PLANE_BERTH.x, -38 - MAIN_PLANE_BERTH.z);
+      flyingPlane.userData.isSeaplane = true;
+      scene.add(flyingPlane);
+
+      return g;
+    }
+
+    function createWorldGlobeMonument() {
+      const gg = new THREE.Group();
+      const baseMat = new THREE.MeshStandardMaterial({ color: 0xf5ebd8, roughness: 0.78 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xf0bd4a, roughness: 0.35, metalness: 0.48 });
+      const oceanGlobeMat = new THREE.MeshStandardMaterial({ color: 0x4ca9d9, roughness: 0.32, metalness: 0.08 });
+      const landMat = new THREE.MeshStandardMaterial({ color: 0x67c47a, roughness: 0.72 });
+
+      // Stone pedestal
+      const ped1 = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, 0.45, 12), baseMat);
+      ped1.position.y = 0.22;
+      ped1.castShadow = true;
+      ped1.receiveShadow = true;
+      gg.add(ped1);
+      const ped2 = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 0.65, 12), baseMat);
+      ped2.position.y = 0.74;
+      ped2.castShadow = true;
+      gg.add(ped2);
+
+      // Tilted globe sphere + stylized continent patches
+      const globePivot = new THREE.Group();
+      globePivot.position.y = 2.05;
+      globePivot.rotation.z = 0.28;
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.95, 20, 16), oceanGlobeMat);
+      ball.castShadow = true;
+      globePivot.add(ball);
+      [
+        [0.45, 0.35, 0.62, 0.36],
+        [-0.55, 0.15, 0.58, 0.32],
+        [0.1, -0.45, 0.72, 0.28],
+        [-0.25, 0.62, -0.5, 0.30],
+        [0.52, -0.15, -0.68, 0.34],
+      ].forEach(([x, y, z, r]) => {
+        const cont = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), landMat);
+        cont.position.set(x, y, z).normalize().multiplyScalar(0.84);
+        cont.scale.set(1.2, 0.82, 0.55);
+        cont.lookAt(x * 2, y * 2, z * 2);
+        globePivot.add(cont);
+      });
+      // Golden meridian ring
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.06, 8, 28), goldMat);
+      ring.rotation.x = Math.PI * 0.42;
+      globePivot.add(ring);
+      gg.add(globePivot);
+      gg.userData.globePivot = globePivot;
+      return gg;
+    }
+
     // Campfire & Picnic Blanket
     const campfireFlames = [];
     let campfireLight = null;
@@ -2552,6 +2793,7 @@
     scene.add(lighthouse);
 
     scene.add(createPierAndBoat());
+    scene.add(createAirPierAndPlane());
     scene.add(createCampfireAndPicnic());
 
     // Decorative tree placements avoiding central plaza & landmark zones
@@ -2775,28 +3017,59 @@
       group.add(foam);
 
       // Decorative trees & boulders along the satellite island outer rim (keep center open for events!)
-      const rimPositions = [
-        [sat.radius * 0.56, -sat.radius * 0.52, "tree"],
-        [-sat.radius * 0.58, -sat.radius * 0.45, "palm"],
-        [sat.radius * 0.48, sat.radius * 0.56, "rock"],
-      ];
-      rimPositions.forEach(([ox, oz, kind], idx) => {
-        const px = sat.cx + ox;
-        const pz = sat.cz + oz;
-        const py = satGroundHeightAt(sat, px, pz);
-        if (py < 0.25) return;
-        const prop = kind === "tree" ? createCloudTree(0.78, idx % 2 === 0 ? 0x62be5b : 0x56b25e)
-          : kind === "palm" ? createPalmTree(0.76, sat.seed + idx)
-          : createRoundBoulder(0.78, true);
-        prop.position.set(px, py, pz);
-        group.add(prop);
-      });
+      if (sat.mode === "plane") {
+        // International Education Overseas Island: cherry blossoms + globe monument!
+        const abroadProps = [
+          [sat.radius * 0.58, -sat.radius * 0.42, "sakura"],
+          [-sat.radius * 0.52, -sat.radius * 0.54, "sakura2"],
+          [sat.radius * 0.54, sat.radius * 0.48, "palm"],
+          [-sat.radius * 0.12, -sat.radius * 0.62, "globe"],
+          [sat.radius * 0.15, sat.radius * 0.62, "rock"],
+        ];
+        abroadProps.forEach(([ox, oz, kind], idx) => {
+          const px = sat.cx + ox;
+          const pz = sat.cz + oz;
+          const py = satGroundHeightAt(sat, px, pz);
+          if (py < 0.25) return;
+          const prop = kind === "sakura" ? createCloudTree(0.92, 0xffb3cc)
+            : kind === "sakura2" ? createCloudTree(0.84, 0xffd0e0)
+            : kind === "palm" ? createPalmTree(0.82, sat.seed + idx)
+            : kind === "globe" ? createWorldGlobeMonument()
+            : createRoundBoulder(0.82, true);
+          prop.position.set(px, py, pz);
+          if (kind === "globe") group.userData.globePivot = prop.userData.globePivot;
+          group.add(prop);
+        });
+      } else {
+        const rimPositions = [
+          [sat.radius * 0.56, -sat.radius * 0.52, "tree"],
+          [-sat.radius * 0.58, -sat.radius * 0.45, "palm"],
+          [sat.radius * 0.48, sat.radius * 0.56, "rock"],
+        ];
+        rimPositions.forEach(([ox, oz, kind], idx) => {
+          const px = sat.cx + ox;
+          const pz = sat.cz + oz;
+          const py = satGroundHeightAt(sat, px, pz);
+          if (py < 0.25) return;
+          const prop = kind === "tree" ? createCloudTree(0.78, idx % 2 === 0 ? 0x62be5b : 0x56b25e)
+            : kind === "palm" ? createPalmTree(0.76, sat.seed + idx)
+            : createRoundBoulder(0.78, true);
+          prop.position.set(px, py, pz);
+          group.add(prop);
+        });
+      }
 
-      // Connection structure: Wooden Bridge OR Ferry Dock
+      // Connection structure: Wooden Bridge, Ferry Dock, OR Seaplane Air Pier
       if (sat.mode === "bridge" && sat.bridge) {
         group.add(buildWoodenBridge(sat.bridge));
       } else if (sat.mode === "boat" && sat.dockPos) {
         group.add(buildFerryDock(sat));
+      } else if (sat.mode === "plane" && sat.dockPos) {
+        const airDock = buildFerryDock(sat);
+        const sock = makeWindsock();
+        sock.position.set(1.15, 0.62, -0.4);
+        airDock.add(sock);
+        group.add(airDock);
       }
 
       scene.add(group);
@@ -2899,7 +3172,72 @@
       showToast(`小羊搭船出發前往「${destName}」…`, "info");
     }
 
+    function startPlaneTrip(destId, onArrive) {
+      if (planeTrip || boatTrip) return;
+      if (destId === currentSheepIsland) {
+        if (onArrive) onArrive();
+        return;
+      }
+      const fromPt = currentSheepIsland === "abroad"
+        ? (SATELLITES.abroad.planeBerth)
+        : (currentSheepIsland === "main"
+            ? MAIN_PLANE_BERTH
+            : { x: sheep.position.x, z: sheep.position.z });
+      const toPt = destId === "abroad"
+        ? SATELLITES.abroad.planeBerth
+        : MAIN_PLANE_BERTH;
+
+      const startVec = new THREE.Vector3(fromPt.x, 0.28, fromPt.z);
+      const endVec = new THREE.Vector3(toPt.x, 0.28, toPt.z);
+      const c1 = new THREE.Vector3(
+        THREE.MathUtils.lerp(startVec.x, endVec.x, 0.28),
+        14.2,
+        THREE.MathUtils.lerp(startVec.z, endVec.z, 0.28)
+      );
+      const c2 = new THREE.Vector3(
+        THREE.MathUtils.lerp(startVec.x, endVec.x, 0.72),
+        15.0,
+        THREE.MathUtils.lerp(startVec.z, endVec.z, 0.72)
+      );
+
+      const curve = new THREE.CubicBezierCurve3(startVec, c1, c2, endVec);
+      sheepState.target = null;
+      sheepState.triggeredEventId = null;
+      planeTrip = {
+        curve,
+        t: 0,
+        duration: 3.1,
+        destIsland: destId,
+        onArrive: onArrive || null,
+        puffTimer: 0,
+      };
+      const destName = destId === "abroad" ? "國外島（國際教育）" : "主島空港";
+      showToast(`✈ 小羊搭飛機飛往「${destName}」…`, "info");
+    }
+
     function navigateToIsland(targetId, onReady) {
+      if (planeTrip || boatTrip) return;
+      if (targetId === "abroad") {
+        if (!isSatelliteActive("abroad")) return;
+        startPlaneTrip("abroad", () => {
+          const sat = SATELLITES.abroad;
+          const target = new THREE.Vector3(sat.cx, 1.8, sat.cz);
+          glideCameraTo(target, new THREE.Vector3(sat.cx + 11, 16, sat.cz + 20));
+          if (onReady) onReady();
+        });
+        return;
+      }
+      if (currentSheepIsland === "abroad") {
+        startPlaneTrip("main", () => {
+          if (targetId === "main") {
+            glideCameraTo(DEFAULT_CAM_TARGET, DEFAULT_CAM_POS);
+            if (onReady) onReady();
+          } else {
+            navigateToIsland(targetId, onReady);
+          }
+        });
+        return;
+      }
       if (targetId === "main") {
         if (currentSheepIsland === "south" || currentSheepIsland === "north") {
           startBoatTrip("main", () => {
@@ -3658,8 +3996,18 @@
         return;
       }
 
+      // Check clicking the seaplane directly to fly between Main Island and Abroad Island
+      if (flyingPlane && !planeTrip && !boatTrip) {
+        const pHits = raycaster.intersectObject(flyingPlane, true);
+        if (pHits.length > 0) {
+          const nextId = currentSheepIsland === "abroad" ? "main" : "abroad";
+          navigateToIsland(nextId);
+          return;
+        }
+      }
+
       // Check clicking the ferry boat itself to cycle to next ferry island
-      if (bobbingBoat && !boatTrip) {
+      if (bobbingBoat && !boatTrip && !planeTrip) {
         const bHits = raycaster.intersectObject(bobbingBoat, true);
         if (bHits.length > 0) {
           const boatIslands = ["main", ...unlockedSatellites.filter((id) => SATELLITES[id]?.mode === "boat")];
@@ -3687,7 +4035,7 @@
 
       // Otherwise click ground or wooden bridge to pathfind sheep
       const groundHits = raycaster.intersectObjects(walkableTerrains, false);
-      if (groundHits.length > 0 && !boatTrip) {
+      if (groundHits.length > 0 && !boatTrip && !planeTrip) {
         const pt = clampToWalkable(groundHits[0].point.x, groundHits[0].point.z);
         sheepState.target = new THREE.Vector3(pt.x, walkableHeightAt(pt.x, pt.z), pt.z);
         sheepState.targetEventId = null;
@@ -3702,6 +4050,18 @@
         switchSemester(evSem, false);
       }
       const targetIsland = detectIslandId(ev.x, ev.z);
+      const needsPlane = (targetIsland !== currentSheepIsland) && (
+        targetIsland === "abroad" || currentSheepIsland === "abroad"
+      );
+      if (needsPlane) {
+        const flyDest = targetIsland === "abroad" ? "abroad" : "main";
+        startPlaneTrip(flyDest, () => {
+          const by = groundHeightAt(ev.x, ev.z);
+          glideCameraTo(new THREE.Vector3(ev.x, by + 2.2, ev.z), new THREE.Vector3(ev.x + 8, by + 11, ev.z + 13));
+          openEventFlow(ev);
+        });
+        return;
+      }
       const needsBoat = (targetIsland !== currentSheepIsland) && (
         (SATELLITES[targetIsland]?.mode === "boat") || (SATELLITES[currentSheepIsland]?.mode === "boat")
       );
@@ -3856,6 +4216,70 @@
           bobbingBoat.rotation.z = Math.sin(lastTime * 1.7) * 0.06;
         }
       }
+      // Gently spin globe monument on Abroad Island & flutter windsocks
+      const abroadSatEntry = satMeshesMap.get("abroad");
+      if (abroadSatEntry?.group?.userData?.globePivot) {
+        abroadSatEntry.group.userData.globePivot.rotation.y += dt * 0.45;
+      }
+      windsockFlags.forEach((sock, i) => {
+        sock.rotation.y = Math.sin(lastTime * 2.4 + i) * 0.25 + 0.25;
+        sock.rotation.z = Math.sin(lastTime * 4.2 + i) * 0.08;
+      });
+      if (flyingPlane) {
+        if (planeTrip) {
+          planeTrip.t += dt / planeTrip.duration;
+          const u = Math.min(1, planeTrip.t);
+          const eased = u * u * (3 - 2 * u);
+          const pos = planeTrip.curve.getPoint(eased);
+          const ahead = planeTrip.curve.getPoint(Math.min(1, eased + 0.035));
+          const dx = ahead.x - pos.x;
+          const dy = ahead.y - pos.y;
+          const dz = ahead.z - pos.z;
+          const horiz = Math.hypot(dx, dz) || 0.001;
+          flyingPlane.position.copy(pos);
+          flyingPlane.rotation.y = Math.atan2(dx, dz);
+          flyingPlane.rotation.x = -Math.atan2(dy, horiz) * 0.72;
+          flyingPlane.rotation.z = Math.sin(u * Math.PI * 2) * 0.14;
+          if (planePropeller) planePropeller.rotation.z += dt * 36;
+
+          // Ride sheep snugly inside the cockpit!
+          sheep.position.set(pos.x, pos.y + 0.56, pos.z);
+          sheep.rotation.y = flyingPlane.rotation.y;
+
+          // Smooth cinematic chase camera above and behind
+          controls.target.x = THREE.MathUtils.damp(controls.target.x, pos.x, 4.2, dt);
+          controls.target.y = THREE.MathUtils.damp(controls.target.y, pos.y + 0.5, 4.2, dt);
+          controls.target.z = THREE.MathUtils.damp(controls.target.z, pos.z, 4.2, dt);
+          camera.position.x = THREE.MathUtils.damp(camera.position.x, pos.x + 14, 2.8, dt);
+          camera.position.y = THREE.MathUtils.damp(camera.position.y, pos.y + 11.5, 2.8, dt);
+          camera.position.z = THREE.MathUtils.damp(camera.position.z, pos.z + 18, 2.8, dt);
+
+          planeTrip.puffTimer += dt;
+          if (planeTrip.puffTimer > 0.09) {
+            planeTrip.puffTimer = 0;
+            spawnBurst(pos.x - (dx / horiz) * 1.4, pos.y + 0.5, pos.z - (dz / horiz) * 1.4, 2, "dust");
+          }
+
+          if (u >= 1) {
+            const arrivedId = planeTrip.destIsland;
+            const cb = planeTrip.onArrive;
+            planeTrip = null;
+            flyingPlane.rotation.x = 0;
+            flyingPlane.rotation.z = 0;
+            currentSheepIsland = arrivedId;
+            const land = arrivedId === "abroad" ? SATELLITES.abroad.landing : MAIN_AIR_LANDING;
+            sheep.position.set(land.x, walkableHeightAt(land.x, land.z), land.z);
+            playChime("spawn");
+            spawnBurst(land.x, walkableHeightAt(land.x, land.z) + 0.8, land.z, 18, "confetti");
+            renderDockIslands();
+            if (cb) cb();
+          }
+        } else {
+          flyingPlane.position.y = 0.16 + Math.sin(lastTime * 2.0) * 0.07;
+          flyingPlane.rotation.z = Math.sin(lastTime * 1.4) * 0.04;
+          if (planePropeller) planePropeller.rotation.z += dt * 3.8;
+        }
+      }
       if (campfireFlames.length > 0) {
         const f = 0.92 + Math.sin(lastTime * 14) * 0.14;
         campfireFlames[0].scale.set(1, f, 1);
@@ -3877,11 +4301,11 @@
         g.wingR.rotation.z = -flap;
       }
 
-      // 6. Sheep movement (Keyboard camera-relative OR click pathfinding; paused while sailing)
+      // 6. Sheep movement (Keyboard camera-relative OR click pathfinding; paused while sailing/flying)
       _move.set(0, 0, 0);
       const anyKey = keys["KeyW"] || keys["ArrowUp"] || keys["KeyS"] || keys["ArrowDown"] || keys["KeyA"] || keys["ArrowLeft"] || keys["KeyD"] || keys["ArrowRight"];
       const modalOpen = document.querySelector(".modal-backdrop.open") !== null;
-      if (!boatTrip) {
+      if (!boatTrip && !planeTrip) {
         if (anyKey && !modalOpen) {
           sheepState.target = null;
           camera.getWorldDirection(_fwd);
@@ -4086,7 +4510,9 @@
         btn.className = "ac-btn flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-extrabold whitespace-nowrap shrink-0";
         btn.style.background = active ? "#53bea9" : "#f5ebd8";
         btn.style.color = active ? "#ffffff" : "#5c4330";
-        btn.textContent = isl.mode === "boat" ? `⛴ ${isl.name}` : isl.name;
+        btn.textContent = isl.mode === "plane"
+          ? `✈ ${isl.name}`
+          : (isl.mode === "boat" ? `⛴ ${isl.name}` : isl.name);
         btn.title = isl.id === "main" ? "前往校園主島" : `${isl.name}（${isl.label}）`;
         btn.addEventListener("click", () => navigateToIsland(isl.id));
         box.appendChild(btn);
@@ -4723,7 +5149,7 @@
       expTitle.className = "flex items-center justify-between gap-2";
       const expH = document.createElement("h4");
       expH.className = "text-xs font-black text-[#267868]";
-      expH.textContent = `衛星小島擴建（已開放 ${unlockedSatellites.length + 1} / 5 座）`;
+      expH.textContent = `周邊小島擴建（已開放 ${unlockedSatellites.length + 1} / ${SATELLITE_ORDER.length + 1} 座）`;
       expTitle.appendChild(expH);
 
       const expDesc = document.createElement("p");
@@ -4747,7 +5173,7 @@
       } else {
         const doneMsg = document.createElement("p");
         doneMsg.className = "mt-2 text-[11px] font-bold text-[#2f8b79]";
-        doneMsg.textContent = "全部 4 座周邊衛星小島皆已開發完成！";
+        doneMsg.textContent = "全部 5 座周邊小島（含國外島）皆已開發完成！";
         expCard.appendChild(doneMsg);
       }
       box.appendChild(expCard);
@@ -5500,11 +5926,16 @@
       semesters = [...DEFAULT_SEMESTERS];
       activeSemester = DEFAULT_SEMESTER;
       teacherScopeAllSemesters = false;
-      unlockedSatellites = ["east"];
+      unlockedSatellites = ["east", "abroad"];
       boatTrip = null;
+      planeTrip = null;
       currentSheepIsland = "main";
       sheep.position.set(0, walkableHeightAt(0, 9.2), 9.2);
       if (bobbingBoat) bobbingBoat.position.set(MAIN_BERTH.x, 0.14, MAIN_BERTH.z);
+      if (flyingPlane) {
+        flyingPlane.position.set(MAIN_PLANE_BERTH.x, 0.16, MAIN_PLANE_BERTH.z);
+        flyingPlane.rotation.set(0, Math.atan2(48 - MAIN_PLANE_BERTH.x, -38 - MAIN_PLANE_BERTH.z), 0);
+      }
       saveLocalEvents(events);
       saveSemestersLocal();
       saveUnlockedSatellites();

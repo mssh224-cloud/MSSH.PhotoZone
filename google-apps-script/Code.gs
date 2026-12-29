@@ -26,7 +26,7 @@ const SHEET_SETTINGS = "Settings";
 const PROP_TEACHER_PASS = "TEACHER_PASS";
 const DEFAULT_TEACHER_PASS_INIT = "JiaoWuChu";
 const ALLOWED_STYLES = ["tent", "stone", "cabin", "gazebo"];
-const ALLOWED_SATELLITES = ["east", "west", "south", "north"];
+const ALLOWED_SATELLITES = ["east", "west", "south", "north", "abroad"];
 const DEFAULT_SEMESTER = "115-1";
 const DEFAULT_SEMESTERS = ["115-1", "115-2"];
 const MAX_DRIVE_FILES = 120;
@@ -593,12 +593,14 @@ function readUnlockedSatellites_() {
       if (String(data[r][0]) === "unlockedSatellites") {
         const parsed = JSON.parse(String(data[r][1] || '["east"]'));
         if (Array.isArray(parsed)) {
-          return parsed.filter(function (s) { return ALLOWED_SATELLITES.indexOf(s) !== -1; });
+          const valid = parsed.filter(function (s) { return ALLOWED_SATELLITES.indexOf(s) !== -1; });
+          if (valid.indexOf("abroad") === -1) valid.push("abroad");
+          return valid;
         }
       }
     }
   } catch (e) {}
-  return ["east"];
+  return ["east", "abroad"];
 }
 
 function readSemesters_() {
