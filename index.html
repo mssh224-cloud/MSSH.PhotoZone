@@ -766,7 +766,7 @@
     // ・填入 GAS Web App URL 後，自動切換為「雲端模式」支援標準 JSON POST：
     //   listEvents / unlock / addEvent / updateEvent / deleteEvent
     // =========================================================================
-    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwTbtl8V80xFxC38PrqoCGOnpV4cL8dXOIhZeQ17Rv5pIg9cPOusgQY-t9WkXfwFPdi/exec";
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxQFlDzyAosL5aGPYGgC0Tq-JsFJSvOaSgGqqsL4Tihtb5IHY9EY_RX5nnXw9B1S3-1ow/exec";
     const DEFAULT_TEACHER_PASS = "JiaoWuChu";
     const STORAGE_KEY = "matsu_island_campus_events_v1";
     const SATELLITE_STORAGE_KEY = "matsu_island_satellites_v1";
@@ -3570,31 +3570,74 @@
         body.receiveShadow = true;
         g.add(body);
 
-        // Two-sloped gable roof
-        const roofL = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.18, 1.65), roofMat);
-        roofL.position.set(0, 2.28, -0.68);
-        roofL.rotation.x = 0.52;
+        // Two-sloped gable roof (ridge aligned with cabin body at z = -0.1)
+        const ridgeZ = -0.1;
+        const ridgeY = 2.8;
+        const roofAngle = 0.52;
+        const slopeDepth = 1.76;
+        const halfSlope = slopeDepth / 2;
+        const roofWidth = 3.22;
+        const roofDZ = halfSlope * Math.cos(roofAngle);
+        const roofDY = halfSlope * Math.sin(roofAngle);
+
+        // Gable attic fill under the pitched roof (zero side/front gaps)
+        const gableBaseY = 1.86;
+        const gableShape = new THREE.Shape();
+        gableShape.moveTo(-1.0, 0);
+        gableShape.lineTo(1.0, 0);
+        gableShape.lineTo(1.0, ridgeY - gableBaseY - Math.tan(roofAngle) * 1.0 - 0.01);
+        gableShape.lineTo(0, ridgeY - gableBaseY - 0.01);
+        gableShape.lineTo(-1.0, ridgeY - gableBaseY - Math.tan(roofAngle) * 1.0 - 0.01);
+        gableShape.closePath();
+        const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 2.65, bevelEnabled: false });
+        gableGeo.translate(0, 0, -1.325);
+        gableGeo.rotateY(Math.PI / 2);
+        const gable = new THREE.Mesh(gableGeo, logMat);
+        gable.position.set(0, gableBaseY, ridgeZ);
+        gable.castShadow = true;
+        gable.receiveShadow = true;
+        g.add(gable);
+
+        // Back slope (slopes down toward -Z)
+        const roofL = new THREE.Mesh(new THREE.BoxGeometry(roofWidth, 0.18, slopeDepth), roofMat);
+        roofL.position.set(0, ridgeY - roofDY, ridgeZ - roofDZ);
+        roofL.rotation.x = -roofAngle;
         roofL.castShadow = true;
+        roofL.receiveShadow = true;
         g.add(roofL);
-        const roofR = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.18, 1.65), roofMat);
-        roofR.position.set(0, 2.28, 0.48);
-        roofR.rotation.x = -0.52;
+
+        // Front slope (slopes down toward +Z, covering porch posts)
+        const roofR = new THREE.Mesh(new THREE.BoxGeometry(roofWidth, 0.18, slopeDepth), roofMat);
+        roofR.position.set(0, ridgeY - roofDY, ridgeZ + roofDZ);
+        roofR.rotation.x = roofAngle;
         roofR.castShadow = true;
+        roofR.receiveShadow = true;
         g.add(roofR);
 
-        // Porch posts
+        // Ridge beam cap along apex
+        const ridgeCap = new THREE.Mesh(new THREE.BoxGeometry(roofWidth + 0.04, 0.16, 0.28), darkWoodMat);
+        ridgeCap.position.set(0, ridgeY + 0.06, ridgeZ);
+        ridgeCap.castShadow = true;
+        g.add(ridgeCap);
+
+        // Porch posts seated flush between deck and front roof overhang
         [-1.3, 1.3].forEach((px) => {
-          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.72, 8), darkWoodMat);
-          post.position.set(px, 1.08, 1.36);
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.68, 8), darkWoodMat);
+          post.position.set(px, 1.06, 1.36);
           post.castShadow = true;
           g.add(post);
         });
 
-        // Chimney
-        const chim = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.9, 0.42), new THREE.MeshStandardMaterial({ color: 0xc2927a, roughness: 0.9 }));
-        chim.position.set(0.85, 2.45, -0.4);
+        // Chimney with stone cap
+        const chimMat = new THREE.MeshStandardMaterial({ color: 0xc2927a, roughness: 0.9 });
+        const chim = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.04, 0.42), chimMat);
+        chim.position.set(0.85, 2.66, -0.4);
         chim.castShadow = true;
         g.add(chim);
+        const chimCap = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.09, 0.52), new THREE.MeshStandardMaterial({ color: 0x9b968c, roughness: 0.92 }));
+        chimCap.position.set(0.85, 3.21, -0.4);
+        chimCap.castShadow = true;
+        g.add(chimCap);
 
         // Door & glowing window
         const door = new THREE.Mesh(new THREE.BoxGeometry(0.64, 1.04, 0.12), creamMat);
