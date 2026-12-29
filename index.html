@@ -766,7 +766,7 @@
     // ・填入 GAS Web App URL 後，自動切換為「雲端模式」支援標準 JSON POST：
     //   listEvents / unlock / addEvent / updateEvent / deleteEvent
     // =========================================================================
-    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxQFlDzyAosL5aGPYGgC0Tq-JsFJSvOaSgGqqsL4Tihtb5IHY9EY_RX5nnXw9B1S3-1ow/exec";
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxXRxf7BMquqjK4qGQmM-hBSc8t4Ax5MXQO-SvRnXZ9IrmBPdP6O_R6jPqx-q7f4rSZRg/exec";
     const DEFAULT_TEACHER_PASS = "JiaoWuChu";
     const STORAGE_KEY = "matsu_island_campus_events_v1";
     const SATELLITE_STORAGE_KEY = "matsu_island_satellites_v1";
@@ -1924,6 +1924,147 @@
         }
       }
       return { x: bestX, z: bestZ };
+    }
+
+    function isPointWalkable(x, z) {
+      if (isOnPier(x, z)) return true;
+      if (getBridgeAt(x, z)) return true;
+
+      const mr = Math.hypot(x, z);
+      if (mr <= islandRadiusAt(Math.atan2(z, x)) * 0.92) return true;
+
+      for (const id of unlockedSatellites) {
+        const sat = SATELLITES[id];
+        if (!sat) continue;
+        const dx = x - sat.cx;
+        const dz = z - sat.cz;
+        if (Math.hypot(dx, dz) <= satRadiusAt(sat, Math.atan2(dz, dx)) * 0.9) return true;
+      }
+      return false;
+    }
+
+    function clampStepToLand(curX, curZ, nextX, nextZ) {
+      if (isPointWalkable(nextX, nextZ)) return { x: nextX, z: nextZ, blocked: false };
+
+      // Keep sheep safely within bridge railings when crossing a wooden bridge
+      const b = getBridgeAt(curX, curZ);
+      if (b) {
+        const clampedX = Math.max(b.x1 - 0.15, Math.min(b.x2 + 0.15, nextX));
+        const clampedZ = Math.max(b.z - b.halfW + 0.16, Math.min(b.z + b.halfW - 0.16, nextZ));
+        if (isPointWalkable(clampedX, clampedZ)) return { x: clampedX, z: clampedZ, blocked: false };
+        return { x: curX, z: curZ, blocked: true };
+      }
+
+      // Keep sheep safely within the pier edges
+      if (isOnPier(curX, curZ)) {
+        const clampedX = Math.max(-1.28, Math.min(1.28, nextX));
+        const clampedZ = Math.max(12.6, Math.min(21.6, nextZ));
+        if (isPointWalkable(clampedX, clampedZ)) return { x: clampedX, z: clampedZ, blocked: false };
+        return { x: curX, z: curZ, blocked: true };
+      }
+
+      // Clamp strictly to the CURRENT island's shoreline so sheep can never warp across water
+      const isl = detectIslandId(curX, curZ);
+      if (isl === "main") {
+        const mr = Math.hypot(nextX, nextZ) || 1;
+        const mMax = islandRadiusAt(Math.atan2(nextZ, nextX)) * 0.918;
+        const cx = (nextX / mr) * Math.min(mr, mMax);
+        const cz = (nextZ / mr) * Math.min(mr, mMax);
+        if (Math.hypot(cx - curX, cz - curZ) < 1.5 && isPointWalkable(cx, cz)) {
+          return { x: cx, z: cz, blocked: true };
+        }
+      } else {
+        const sat = SATELLITES[isl];
+        if (sat) {
+          const dx = nextX - sat.cx;
+          const dz = nextZ - sat.cz;
+          const sr = Math.hypot(dx, dz) || 1;
+          const sMax = satRadiusAt(sat, Math.atan2(dz, dx)) * 0.898;
+          const cx = sat.cx + (dx / sr) * Math.min(sr, sMax);
+          const cz = sat.cz + (dz / sr) * Math.min(sr, sMax);
+          if (Math.hypot(cx - curX, cz - curZ) < 1.5 && isPointWalkable(cx, cz)) {
+            return { x: cx, z: cz, blocked: true };
+          }
+        }
+      }
+      return { x: curX, z: curZ, blocked: true };
+    }
+
+    function planWalkPath(fromX, fromZ, toX, toZ) {
+      const pts = [];
+      const fromPier = isOnPier(fromX, fromZ);
+      const toPier = isOnPier(toX, toZ);
+      const fromBridge = getBridgeAt(fromX, fromZ);
+      const toBridge = getBridgeAt(toX, toZ);
+      const fromIsl = fromBridge ? (fromBridge.x1 < 0 ? "west_bridge" : "east_bridge") : detectIslandId(fromX, fromZ);
+      const toIsl = toBridge ? (toBridge.x1 < 0 ? "west_bridge" : "east_bridge") : detectIslandId(toX, toZ);
+
+      const pushPt = (x, z) => {
+        const last = pts.length > 0 ? pts[pts.length - 1] : { x: fromX, z: fromZ };
+        if (Math.hypot(x - last.x, z - last.z) > 0.35) {
+          pts.push({ x, z });
+        }
+      };
+
+      if (fromPier && !toPier) pushPt(0, 12.4);
+
+      if (fromIsl !== toIsl) {
+        if (fromIsl === "west") {
+          pushPt(-21.5, 1.5);
+          pushPt(-14.5, 1.5);
+          if (toIsl === "east") {
+            pushPt(14.5, 1.5);
+            pushPt(21.5, 1.5);
+          } else if (toIsl === "east_bridge") {
+            pushPt(14.5, 1.5);
+          }
+        } else if (fromIsl === "east") {
+          pushPt(21.5, 1.5);
+          pushPt(14.5, 1.5);
+          if (toIsl === "west") {
+            pushPt(-14.5, 1.5);
+            pushPt(-21.5, 1.5);
+          } else if (toIsl === "west_bridge") {
+            pushPt(-14.5, 1.5);
+          }
+        } else if (fromIsl === "main") {
+          if (toIsl === "east") {
+            pushPt(14.5, 1.5);
+            pushPt(21.5, 1.5);
+          } else if (toIsl === "west") {
+            pushPt(-14.5, 1.5);
+            pushPt(-21.5, 1.5);
+          } else if (toIsl === "east_bridge") {
+            pushPt(14.5, 1.5);
+          } else if (toIsl === "west_bridge") {
+            pushPt(-14.5, 1.5);
+          }
+        } else if (fromIsl === "east_bridge") {
+          if (toIsl === "west" || toIsl === "west_bridge") {
+            pushPt(14.5, 1.5);
+            pushPt(-14.5, 1.5);
+            if (toIsl === "west") pushPt(-21.5, 1.5);
+          } else if (toIsl === "main") {
+            pushPt(14.5, 1.5);
+          } else if (toIsl === "east") {
+            pushPt(21.5, 1.5);
+          }
+        } else if (fromIsl === "west_bridge") {
+          if (toIsl === "east" || toIsl === "east_bridge") {
+            pushPt(-14.5, 1.5);
+            pushPt(14.5, 1.5);
+            if (toIsl === "east") pushPt(21.5, 1.5);
+          } else if (toIsl === "main") {
+            pushPt(-14.5, 1.5);
+          } else if (toIsl === "west") {
+            pushPt(-21.5, 1.5);
+          }
+        }
+      }
+
+      if (!fromPier && toPier) pushPt(0, 12.4);
+      pushPt(toX, toZ);
+      return pts;
     }
 
     // =========================================================================
@@ -3171,6 +3312,7 @@
       );
 
       sheepState.target = null;
+      sheepState.waypoints = [];
       sheepState.triggeredEventId = null;
       boatTrip = {
         curve,
@@ -3214,6 +3356,7 @@
 
       const curve = new THREE.CubicBezierCurve3(startVec, c1, c2, endVec);
       sheepState.target = null;
+      sheepState.waypoints = [];
       sheepState.triggeredEventId = null;
       planeTrip = {
         curve,
@@ -3440,6 +3583,7 @@
 
     const sheepState = {
       target: null,
+      waypoints: [],
       targetEventId: null,
       walkPhase: 0,
       speed: 6.4,
@@ -3940,7 +4084,14 @@
       raycaster.setFromCamera(pointer, camera);
     }
 
+    const activePointers = new Set();
+    let multiTouchActive = false;
+
     renderer.domElement.addEventListener("pointerdown", (e) => {
+      activePointers.add(e.pointerId);
+      if (activePointers.size > 1) {
+        multiTouchActive = true;
+      }
       pointerDownPos.x = e.clientX;
       pointerDownPos.y = e.clientY;
       if (dragState && teacherAuthed) {
@@ -3957,6 +4108,11 @@
           }
         }
       }
+    });
+
+    renderer.domElement.addEventListener("pointercancel", (e) => {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 0) multiTouchActive = false;
     });
 
     renderer.domElement.addEventListener("pointermove", (e) => {
@@ -4002,6 +4158,10 @@
     });
 
     renderer.domElement.addEventListener("pointerup", (e) => {
+      const wasMultiTouch = multiTouchActive || activePointers.size > 1;
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 0) multiTouchActive = false;
+
       if (dragState && dragState.isDragging) {
         dragState.isDragging = false;
         controls.enabled = true;
@@ -4011,6 +4171,8 @@
         }
         return;
       }
+
+      if (wasMultiTouch) return; // Ignore pinch-zoom / two-finger touch release
 
       const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
       if (moved > 8) return; // Ignore orbit drags
@@ -4088,16 +4250,60 @@
         }
       }
 
-      // Otherwise click ground or wooden bridge to pathfind sheep
+      // Otherwise click/tap ground or wooden bridge to pathfind sheep (never across water!)
       const groundHits = raycaster.intersectObjects(walkableTerrains, false);
       if (groundHits.length > 0 && !boatTrip && !planeTrip) {
-        const pt = clampToWalkable(groundHits[0].point.x, groundHits[0].point.z);
-        sheepState.target = new THREE.Vector3(pt.x, walkableHeightAt(pt.x, pt.z), pt.z);
-        sheepState.targetEventId = null;
-        rippleMesh.position.set(pt.x, walkableHeightAt(pt.x, pt.z) + 0.08, pt.z);
-        rippleAge = 0;
+        const rawPt = groundHits[0].point;
+        const onStruct = Boolean(getBridgeAt(rawPt.x, rawPt.z)) || isOnPier(rawPt.x, rawPt.z);
+        if (!onStruct && groundHeightAt(rawPt.x, rawPt.z) < 0.25) return; // Ignore sea / submerged skirt taps
+        walkSheepTo(rawPt.x, rawPt.z, null, true);
       }
     });
+
+    function walkSheepTo(rawX, rawZ, eventId = null, showRipple = false) {
+      if (boatTrip || planeTrip) return;
+      const pt = clampToWalkable(rawX, rawZ);
+      const onDestBridge = Boolean(getBridgeAt(pt.x, pt.z));
+      const destIsland = onDestBridge ? "main" : detectIslandId(pt.x, pt.z);
+      const curIsland = getBridgeAt(sheep.position.x, sheep.position.z) ? "main" : currentSheepIsland;
+
+      if (showRipple) {
+        const ry = walkableHeightAt(pt.x, pt.z);
+        rippleMesh.position.set(pt.x, ry + 0.08, pt.z);
+        rippleAge = 0;
+      }
+
+      // Take the seaplane when tapping across to/from Abroad Island
+      const needsPlane = (destIsland !== curIsland) && (destIsland === "abroad" || curIsland === "abroad");
+      if (needsPlane) {
+        const flyDest = destIsland === "abroad" ? "abroad" : "main";
+        startPlaneTrip(flyDest, () => {
+          walkSheepTo(pt.x, pt.z, eventId, false);
+        });
+        return;
+      }
+
+      // Take the ferry boat when tapping across to/from boat-only islands (South / North)
+      const needsBoat = (destIsland !== curIsland) && (
+        SATELLITES[destIsland]?.mode === "boat" || SATELLITES[curIsland]?.mode === "boat"
+      );
+      if (needsBoat) {
+        const sailDest = SATELLITES[destIsland]?.mode === "boat" ? destIsland : "main";
+        startBoatTrip(sailDest, () => {
+          walkSheepTo(pt.x, pt.z, eventId, false);
+        });
+        return;
+      }
+
+      // Walk along safe land & wooden bridge waypoints
+      const path = planWalkPath(sheep.position.x, sheep.position.z, pt.x, pt.z);
+      if (path.length === 0) return;
+      const first = path.shift();
+      sheepState.waypoints = path;
+      sheepState.target = new THREE.Vector3(first.x, walkableHeightAt(first.x, first.z), first.z);
+      sheepState.targetEventId = eventId;
+      if (eventId) sheepState.triggeredEventId = null;
+    }
 
     function focusAndOpenEvent(ev) {
       const evSem = normalizeSemester(ev.semester);
@@ -4136,12 +4342,10 @@
       offset.y = Math.max(8.5, Math.min(14, offset.y));
       glideCameraTo(tPos, tPos.clone().add(offset));
 
-      // Walk sheep slightly toward landmark entrance
+      // Walk sheep safely toward landmark entrance (via bridge waypoints if needed)
       const entranceZ = ev.z + 2.8;
       const clamped = clampToWalkable(ev.x, entranceZ);
-      sheepState.target = new THREE.Vector3(clamped.x, walkableHeightAt(clamped.x, clamped.z), clamped.z);
-      sheepState.targetEventId = ev.id;
-      sheepState.triggeredEventId = null;
+      walkSheepTo(clamped.x, clamped.z, ev.id, false);
 
       openEventFlow(ev);
     }
@@ -4363,6 +4567,7 @@
       if (!boatTrip && !planeTrip) {
         if (anyKey && !modalOpen) {
           sheepState.target = null;
+          sheepState.waypoints = [];
           camera.getWorldDirection(_fwd);
           _fwd.y = 0;
           _fwd.normalize();
@@ -4375,7 +4580,7 @@
             _move.normalize();
             const nx = sheep.position.x + _move.x * sheepState.speed * dt;
             const nz = sheep.position.z + _move.z * sheepState.speed * dt;
-            const cl = clampToWalkable(nx, nz);
+            const cl = clampStepToLand(sheep.position.x, sheep.position.z, nx, nz);
             sheep.position.x = cl.x;
             sheep.position.z = cl.z;
             const desiredYaw = Math.atan2(_move.x, _move.z);
@@ -4387,10 +4592,22 @@
           if (dist > 0.25) {
             _v3.normalize();
             const step = Math.min(dist, sheepState.speed * dt);
-            sheep.position.x += _v3.x * step;
-            sheep.position.z += _v3.z * step;
+            const nx = sheep.position.x + _v3.x * step;
+            const nz = sheep.position.z + _v3.z * step;
+            const cl = clampStepToLand(sheep.position.x, sheep.position.z, nx, nz);
+            const movedDist = Math.hypot(cl.x - sheep.position.x, cl.z - sheep.position.z);
+            sheep.position.x = cl.x;
+            sheep.position.z = cl.z;
             const desiredYaw = Math.atan2(_v3.x, _v3.z);
             sheep.rotation.y = lerpAngle(sheep.rotation.y, desiredYaw, 10 * dt);
+            if (cl.blocked && movedDist < 0.015) {
+              // Stop safely at the shoreline instead of stepping into the sea
+              sheepState.target = null;
+              sheepState.waypoints = [];
+            }
+          } else if (sheepState.waypoints.length > 0) {
+            const nextWp = sheepState.waypoints.shift();
+            sheepState.target.set(nextWp.x, walkableHeightAt(nextWp.x, nextWp.z), nextWp.z);
           } else {
             sheepState.target = null;
           }
