@@ -28,7 +28,7 @@ const DEFAULT_TEACHER_PASS_INIT = "JiaoWuChu";
 const ALLOWED_STYLES = ["tent", "stone", "cabin", "gazebo"];
 const ALLOWED_SATELLITES = ["east", "west", "south", "north"];
 const DEFAULT_SEMESTER = "115-1";
-const DEFAULT_SEMESTERS = ["115-1", "115-2", "116-1", "116-2"];
+const DEFAULT_SEMESTERS = ["115-1", "115-2"];
 const MAX_DRIVE_FILES = 120;
 const MAX_DOWNLOAD_BYTES = 12 * 1024 * 1024; // 12 MB per photo safety cap
 
@@ -150,6 +150,7 @@ function doPost(e) {
           events: readAllEvents_(false),
           unlockedSatellites: readUnlockedSatellites_(),
           semesters: readSemesters_(),
+          semestersVersion: 2,
         });
 
       case "unlock":
@@ -483,12 +484,12 @@ function handleSaveSemesters_(list) {
     const sheet = getSettingsSheet_();
     const data = sheet.getDataRange().getValues();
     for (let r = 1; r < data.length; r++) {
-      if (String(data[r][0]) === "semesters") {
+      if (String(data[r][0]) === "semesters_v2") {
         sheet.getRange(r + 1, 2).setValue(JSON.stringify(result));
         return { ok: true, semesters: result };
       }
     }
-    sheet.appendRow(["semesters", JSON.stringify(result)]);
+    sheet.appendRow(["semesters_v2", JSON.stringify(result)]);
     return { ok: true, semesters: result };
   } finally {
     lock.releaseLock();
@@ -607,7 +608,7 @@ function readSemesters_() {
     const sheet = getSettingsSheet_();
     const data = sheet.getDataRange().getValues();
     for (let r = 1; r < data.length; r++) {
-      if (String(data[r][0]) === "semesters") {
+      if (String(data[r][0]) === "semesters_v2") {
         const parsed = JSON.parse(String(data[r][1] || "[]"));
         if (Array.isArray(parsed)) {
           parsed.forEach(function (s) { merged[normalizeSemester_(s)] = true; });

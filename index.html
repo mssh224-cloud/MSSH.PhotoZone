@@ -601,14 +601,10 @@
           </div>
 
           <div>
-            <div class="mb-1 flex items-center justify-between gap-2">
-              <label for="ev-semester" class="text-xs font-bold text-[#6c5340]">所屬學年度群島</label>
-              <button type="button" id="btn-add-semester" class="ac-btn rounded-lg bg-[#e3f4f0] px-2.5 py-1 text-[11px] font-extrabold text-[#2f8b79] hover:bg-[#d1ece6]">
-                ＋ 新增下一學期
-              </button>
-            </div>
+            <label for="ev-semester" class="mb-1 block text-xs font-bold text-[#6c5340]">所屬學年度群島</label>
             <select id="ev-semester" class="w-full rounded-xl border border-[#dfd2bc] bg-white px-3 py-2.5 text-sm font-semibold text-[#4a3525] outline-none focus:border-[#53bea9]">
               <option value="115-1">115 學年度第 1 學期</option>
+              <option value="115-2">115 學年度第 2 學期</option>
             </select>
           </div>
 
@@ -715,6 +711,20 @@
           <p class="mt-2 text-[11px] text-[#8a705a]">如需切換雲端模式，請於程式碼頂部的 <code class="rounded bg-white px-1.5 py-0.5 font-mono text-[#4a3525]">GAS_API_URL</code> 填入 Google Apps Script 部署網址。</p>
         </div>
 
+        <div class="rounded-2xl border border-[#d7ebe6] bg-[#f2faf8] p-4">
+          <h3 class="text-sm font-black text-[#267868]">學期管理</h3>
+          <p id="backup-semester-list" class="mt-1.5 text-xs font-semibold leading-relaxed text-[#4f6d66]">目前學期：115-1、115-2</p>
+          <p class="mt-1 text-[11px] text-[#6d8a83]">為避免誤觸，新增學期需在此二次確認。</p>
+          <button id="btn-add-semester-backup" type="button" class="ac-btn mt-3 rounded-xl bg-[#53bea9] px-3.5 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-[#41aa96]">
+            ＋ 新增下一學期
+          </button>
+          <div id="confirm-add-semester" class="mt-2.5 hidden flex-wrap items-center gap-2 rounded-xl bg-white/90 px-3 py-2">
+            <span id="confirm-add-semester-text" class="text-xs font-bold text-[#267868]">確定新增嗎？</span>
+            <button id="btn-confirm-add-semester-yes" type="button" class="ac-btn rounded-lg bg-[#53bea9] px-3 py-1 text-xs font-bold text-white hover:bg-[#41aa96]">確定新增</button>
+            <button id="btn-confirm-add-semester-no" type="button" class="ac-btn rounded-lg bg-[#f3efe6] px-3 py-1 text-xs font-bold text-[#6c5340] hover:bg-[#e8e0d1]">取消</button>
+          </div>
+        </div>
+
         <div class="space-y-2.5">
           <h3 class="text-sm font-black text-[#4a3525]">資料備份與還原</h3>
           <button id="btn-export-json" class="ac-btn flex w-full items-center justify-center gap-2 rounded-2xl bg-[#3b9cc9] py-3 text-sm font-extrabold text-white hover:bg-[#2d88b2]">
@@ -757,9 +767,9 @@
     const DEFAULT_TEACHER_PASS = "JiaoWuChu";
     const STORAGE_KEY = "matsu_island_campus_events_v1";
     const SATELLITE_STORAGE_KEY = "matsu_island_satellites_v1";
-    const SEMESTER_STORAGE_KEY = "matsu_island_semesters_v1";
+    const SEMESTER_STORAGE_KEY = "matsu_island_semesters_v2";
     const DEFAULT_SEMESTER = "115-1";
-    const DEFAULT_SEMESTERS = ["115-1", "115-2", "116-1", "116-2"];
+    const DEFAULT_SEMESTERS = ["115-1", "115-2"];
 
     import * as THREE from "https://esm.sh/three@0.170.0";
     import { OrbitControls } from "https://esm.sh/three@0.170.0/examples/jsm/controls/OrbitControls.js";
@@ -1249,6 +1259,15 @@
           formSel.appendChild(opt);
         });
         formSel.value = semesters.includes(prev) ? prev : activeSemester;
+      }
+
+      const backupList = document.getElementById("backup-semester-list");
+      if (backupList) {
+        backupList.textContent = `目前學期：${semesters.join("、")}`;
+      }
+      const nextBtn = document.getElementById("btn-add-semester-backup");
+      if (nextBtn) {
+        nextBtn.textContent = `＋ 新增下一學期（${getNextSemester(semesters)}）`;
       }
     }
 
@@ -4741,16 +4760,7 @@
       const semTitle = document.createElement("h4");
       semTitle.className = "text-xs font-black text-[#267868]";
       semTitle.textContent = `學年度群島：${formatSemesterShort(activeSemester)}`;
-      const addSemBtn = document.createElement("button");
-      addSemBtn.type = "button";
-      addSemBtn.className = "ac-btn rounded-lg bg-white px-2 py-1 text-[11px] font-extrabold text-[#2f8b79] hover:bg-[#e3f4f0] whitespace-nowrap";
-      addSemBtn.textContent = "＋ 新增學期";
-      addSemBtn.addEventListener("click", () => {
-        const created = addNextSemester(false);
-        switchSemester(created, true);
-        renderTeacherList();
-      });
-      semHead.append(semTitle, addSemBtn);
+      semHead.append(semTitle);
 
       const scopeRow = document.createElement("div");
       scopeRow.className = "mt-2 grid grid-cols-2 gap-1 rounded-xl bg-white/80 p-1";
@@ -5397,10 +5407,8 @@
           const data = JSON.parse(String(reader.result));
           const list = Array.isArray(data) ? data : (Array.isArray(data.events) ? data.events : null);
           if (!list) throw new Error("備份檔格式不正確");
-          if (Array.isArray(data.semesters)) {
-            semesters = Array.from(new Set([...DEFAULT_SEMESTERS, ...data.semesters.map(normalizeSemester)])).sort(compareSemesters);
-            saveSemestersLocal();
-          }
+          semesters = [...DEFAULT_SEMESTERS];
+          saveSemestersLocal();
           if (Array.isArray(data.satellites)) {
             data.satellites.forEach((sid) => {
               if (SATELLITE_ORDER.includes(sid) && !unlockedSatellites.includes(sid)) {
@@ -5464,11 +5472,27 @@
       document.getElementById("confirm-reset-demos").classList.add("hidden");
       document.getElementById("confirm-reset-demos").classList.remove("flex");
     });
+    document.getElementById("btn-add-semester-backup").addEventListener("click", () => {
+      const next = getNextSemester(semesters);
+      document.getElementById("confirm-add-semester-text").textContent = `確定要新增「${formatSemesterLabel(next)}」嗎？`;
+      const box = document.getElementById("confirm-add-semester");
+      box.classList.remove("hidden");
+      box.classList.add("flex");
+    });
+    document.getElementById("btn-confirm-add-semester-no").addEventListener("click", () => {
+      const box = document.getElementById("confirm-add-semester");
+      box.classList.add("hidden");
+      box.classList.remove("flex");
+    });
+    document.getElementById("btn-confirm-add-semester-yes").addEventListener("click", () => {
+      const created = addNextSemester(false);
+      const box = document.getElementById("confirm-add-semester");
+      box.classList.add("hidden");
+      box.classList.remove("flex");
+      switchSemester(created, false);
+    });
     document.getElementById("semester-select")?.addEventListener("change", (e) => {
       switchSemester(e.target.value, true);
-    });
-    document.getElementById("btn-add-semester")?.addEventListener("click", () => {
-      addNextSemester(true);
     });
 
     document.getElementById("btn-confirm-reset-yes").addEventListener("click", () => {
@@ -5513,8 +5537,10 @@
           document.getElementById("loading-text").textContent = "正在從雲端讀取活動地標...";
           const res = await gasRequest("listEvents");
           events = Array.isArray(res?.events) ? res.events : [];
-          if (Array.isArray(res?.semesters) && res.semesters.length > 0) {
+          if (Array.isArray(res?.semesters) && res?.semestersVersion === 2) {
             semesters = Array.from(new Set([...DEFAULT_SEMESTERS, ...res.semesters.map(normalizeSemester)])).sort(compareSemesters);
+          } else {
+            semesters = loadSavedSemesters();
           }
           if (Array.isArray(res?.unlockedSatellites) && res.unlockedSatellites.length > 0) {
             res.unlockedSatellites.forEach((sid) => {
